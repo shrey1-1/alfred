@@ -240,3 +240,13 @@ async def test_bot_has_every_attribute_ported_code_uses(monkeypatch):
     missing = {k: v for k, v in used.items() if not hasattr(bot, k) and k not in set_at_runtime}
     assert not missing, missing
     await bot.close()
+
+
+async def test_ticket_lookups_are_quiet_until_phase_4():
+    """slug checks is_ticket_channel on every message; it must not raise."""
+    from bot.slug import compat
+
+    assert await compat.is_ticket_channel(None, 123) is False
+    assert await compat.get_ticket_config(None, 1) is None
+    with pytest.raises(compat.UserError):
+        compat.create_ticket()  # real ticket actions still say "not available yet"

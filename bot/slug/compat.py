@@ -1451,10 +1451,21 @@ class _NotYet:
         raise UserError(f"{self.name} isn't available yet.")
 
 
+# Lookups answer "no ticket here" (slug calls them on every message); actions refuse.
+async def _no(*_a, **_k):
+    return False
+
+
+async def _nothing(*_a, **_k):
+    return None
+
+
+is_ticket_channel = is_ticket_support = _no
+get_ticket = get_ticket_config = log_ticket_member_change = _nothing
+
 for _n in (
-    "close_ticket create_ticket create_transcript delete_ticket get_ticket "
-    "get_ticket_config inactivity_check_loop is_ticket_channel is_ticket_support "
-    "log_ticket_member_change reopen_ticket update_ticket_priority in_ticket "
+    "close_ticket create_ticket create_transcript delete_ticket "
+    "inactivity_check_loop reopen_ticket update_ticket_priority in_ticket "
     "ticket_support ticket_participant TicketClosedView TicketControlView "
     "TicketOpenView TicketPanelView _CloseRequestView LevelData required_xp"
 ).split():
