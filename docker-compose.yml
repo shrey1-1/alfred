@@ -33,10 +33,7 @@ services:
     build:
       context: vendor/squall
       dockerfile: ../squall.Dockerfile
-    environment:
-      # Default token for requests without an Authorization header: interaction
-      # responses and webhooks, whose token is in the URL. Without it squall returns 401.
-      BOT_TOKEN: "Bot ${DISCORD_TOKEN:?set DISCORD_TOKEN in .env}"
+    # No BOT_TOKEN on purpose: webhook and interaction calls bypass squall (bot/squall.py).
     restart: unless-stopped
 
 networks:

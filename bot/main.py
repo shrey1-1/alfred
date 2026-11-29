@@ -68,6 +68,7 @@ async def main() -> None:
     discord.utils.setup_logging(level=getattr(logging, cfg.log_level, logging.INFO))
     background = []  # keep a reference so the task is not garbage-collected
     if cfg.squall_url:
+        squall.direct_webhooks()
         await squall.check(cfg.squall_url)  # decide before login so login uses it
         background.append(asyncio.create_task(squall.watch(cfg.squall_url)))
     async with Alfred(cfg) as bot:

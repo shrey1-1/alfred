@@ -38,6 +38,14 @@ async def test_squall_fallback(monkeypatch):
     assert discord.http.Route("GET", "/users/@me").url == "http://squall:7777/api/v10/users/@me"
     assert squall.using_squall()
 
+    # Webhook and interaction calls skip squall even while it is up.
+    import discord.webhook.async_ as wh
+
+    monkeypatch.setattr(wh, "Route", wh.Route)
+    squall.direct_webhooks()
+    cb = wh.Route("POST", "/interactions/{id}/{t}/callback", id=1, t="x")
+    assert cb.url == "https://discord.com/api/v10/interactions/1/x/callback"
+
     monkeypatch.setattr(squall, "healthy", down)
     await squall.check("http://squall:7777")
     assert discord.http.Route("GET", "/users/@me").url == "https://discord.com/api/v10/users/@me"

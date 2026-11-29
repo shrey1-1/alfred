@@ -10,10 +10,26 @@ import logging
 
 import aiohttp
 import discord.http
+import discord.webhook.async_
 
 log = logging.getLogger(__name__)
 DIRECT = "https://discord.com/api/v10"
 CRITICAL = {"X-Squall-Priority": "critical"}  # pass as headers= on anti-nuke calls
+
+
+class _DirectRoute(discord.http.Route):
+    BASE = DIRECT
+
+
+def direct_webhooks() -> None:
+    """Send webhook and interaction calls straight to Discord.
+
+    Their token is in the URL, not an Authorization header, and squall refuses
+    those requests unless it holds a default bot token. Giving squall the token
+    would let anything that can reach it act as the bot, so bypass it instead.
+    ponytail: patches a discord.py module global; recheck on discord.py upgrades.
+    """
+    discord.webhook.async_.Route = _DirectRoute
 
 
 def proxied_base(squall_url: str) -> str:
