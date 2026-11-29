@@ -8,6 +8,13 @@ person on the test server. Prefix on the test server is `?`. Tick items as they 
 - [ ] `?jail role @ExistingRole`, `?jail channel #existing`, `?jail log #existing`, then `?jail @alt` uses them
 - [ ] `?jail message {user.mention} you have been jailed` then `?jail @alt` posts it in the jail channel
 
+## Appeals (untested)
+- [ ] `?appeals set #appeals`, then `?ban @alt test`: the alt's DM has an "Appeal this ban" button
+- [ ] Alt submits the form: the appeal appears in #appeals with Accept/Deny
+- [ ] Restart the bot, then press Accept: alt is unbanned, an unban case is logged, alt gets a DM
+- [ ] Ban again, appeal, press Deny: alt gets a "denied" DM; a second appeal for that ban is refused
+- [ ] Someone without Ban Members presses Accept: refused
+
 ## Phase 2 (untested)
 Each feature: configure it, restart the bot (`sudo docker compose restart bot`), confirm it still works.
 

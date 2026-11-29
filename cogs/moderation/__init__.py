@@ -14,7 +14,7 @@ from bot.checks import check_hierarchy, mod_perms
 from bot.errors import UserError
 from bot.utils import Duration, human_duration
 
-from . import cases
+from . import appeals, cases
 
 log = logging.getLogger(__name__)
 MAX_TIMEOUT = timedelta(days=28)  # Discord's limit
@@ -29,9 +29,9 @@ def audit(ctx: commands.Context, reason: str | None) -> str:
     return f"{ctx.author} ({ctx.author.id}): {reason or 'no reason given'}"[:512]
 
 
-async def dm(user: discord.abc.User, text: str) -> None:
+async def dm(user: discord.abc.User, text: str, view: discord.ui.View | None = None) -> None:
     with suppress(discord.HTTPException):
-        await user.send(text)
+        await user.send(text, view=view) if view else await user.send(text)
 
 
 class Moderation(commands.Cog):
@@ -39,6 +39,7 @@ class Moderation(commands.Cog):
         self.bot = bot
 
     async def cog_load(self) -> None:
+        self.bot.add_dynamic_items(appeals.AppealButton, appeals.AppealDecision)
         self.expire.start()
 
     async def cog_unload(self) -> None:
@@ -85,9 +86,11 @@ class Moderation(commands.Cog):
         await ctx.defer()
         length = f" for {human_duration(duration)}" if duration else ""
         if isinstance(user, discord.Member):
+            appeal_on = await self.bot.settings.get(ctx.guild.id, "appeal_channel_id")
             await dm(
                 user,
                 f"You were banned from **{ctx.guild}**{length}. Reason: {reason or 'none given'}",
+                appeals.ban_dm_view(ctx.guild.id, user.id) if appeal_on else None,
             )
         await ctx.guild.ban(user, reason=audit(ctx, reason), delete_message_seconds=0)
         await cases.deactivate(self.bot.pool, ctx.guild.id, user.id, "ban")  # replaces a temp ban
@@ -275,6 +278,33 @@ class Moderation(commands.Cog):
         """Stop posting cases."""
         await self.bot.settings.set(ctx.guild.id, "modlog_channel_id", None)
         await ctx.send("The mod log is off.")
+
+    @commands.hybrid_group(name="appeals", fallback="show")
+    @mod_perms(manage_guild=True)
+    async def appeals_(self, ctx: commands.Context):
+        """Show where ban appeals go."""
+        channel_id = await self.bot.settings.get(ctx.guild.id, "appeal_channel_id")
+        await ctx.send(
+            f"Ban appeals go to <#{channel_id}>." if channel_id else "Ban appeals are off."
+        )
+
+    @appeals_.command(name="set")
+    @commands.has_permissions(manage_guild=True)
+    async def appeals_set(self, ctx: commands.Context, channel: discord.TextChannel):
+        """Banned members get an Appeal button; appeals arrive here."""
+        if not channel.permissions_for(ctx.guild.me).send_messages:
+            raise UserError(f"I can't send messages in {channel.mention}.")
+        await self.bot.settings.set(ctx.guild.id, "appeal_channel_id", channel.id)
+        await ctx.send(
+            f"Ban appeals will go to {channel.mention}. Members with Ban Members decide."
+        )
+
+    @appeals_.command(name="off")
+    @commands.has_permissions(manage_guild=True)
+    async def appeals_off(self, ctx: commands.Context):
+        """Stop taking appeals."""
+        await self.bot.settings.set(ctx.guild.id, "appeal_channel_id", None)
+        await ctx.send("Ban appeals are off.")
 
     # --- purge ----------------------------------------------------------
 

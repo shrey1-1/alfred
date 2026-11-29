@@ -124,3 +124,28 @@ def test_role_copy_cannot_grant_more_than_author_has():
         granted_permissions(ctx, admin)
     ctx.guild.owner_id = 2  # the owner may copy anything
     assert granted_permissions(ctx, admin) == admin.permissions
+
+
+@pytest.mark.skipif(not DB_URL, reason="TEST_DATABASE_URL not set")
+async def test_appeals_one_per_case_and_decided_once():
+    pool = await db.connect(DB_URL, 1, 2)
+    try:
+        await db.migrate(pool)
+        await pool.execute("DELETE FROM appeals WHERE guild_id = 3")
+        insert = (
+            "INSERT INTO appeals (guild_id, case_id, user_id, text) VALUES (3, 1, 10, 'sorry')"
+            " ON CONFLICT (guild_id, case_id) DO NOTHING RETURNING id"
+        )
+        appeal_id = await pool.fetchval(insert)
+        assert appeal_id is not None
+        assert await pool.fetchval(insert) is None  # second appeal for the same case refused
+
+        claim = (
+            "UPDATE appeals SET status = $3, decided_by = 5, decided_at = now()"
+            " WHERE id = $1 AND guild_id = $2 AND status = 'open' RETURNING id"
+        )
+        assert await pool.fetchval(claim, appeal_id, 99, "accepted") is None  # other server
+        assert await pool.fetchval(claim, appeal_id, 3, "accepted") == appeal_id
+        assert await pool.fetchval(claim, appeal_id, 3, "denied") is None  # already decided
+    finally:
+        await pool.close()
