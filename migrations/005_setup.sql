@@ -1,6 +1,7 @@
 -- Tables for the slug-derived server setup features (cogs/setup).
 -- Generated from slug's baseline schema plus every later slug migration that
--- touches these tables, in order (MIT, Copyright (c) 2026 slug).
+-- touches these tables, in order (MIT, Copyright (c) 2026 slug). Statements are
+-- made idempotent because slug's history re-declares objects its baseline has.
 
 CREATE SCHEMA IF NOT EXISTS backups;
 CREATE SCHEMA IF NOT EXISTS boosterrole;
@@ -185,7 +186,9 @@ CREATE TABLE IF NOT EXISTS tickets.open (
     closed_at           TIMESTAMPTZ
 );
 ALTER TABLE tickets.open ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();
+UPDATE tickets.open SET created_at = opened_at WHERE created_at IS NULL;
 ALTER TABLE tickets.open ALTER COLUMN created_at SET NOT NULL;
+ALTER TABLE tickets.open ADD COLUMN IF NOT EXISTS closer_id BIGINT;
 ALTER TABLE tickets.open ADD COLUMN IF NOT EXISTS deleter_id BIGINT;
 ALTER TABLE tickets.open ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
 ALTER TABLE tickets.open ADD COLUMN IF NOT EXISTS participant_ids BIGINT[] DEFAULT '{}';
@@ -196,6 +199,7 @@ ALTER TABLE tickets.open ADD COLUMN IF NOT EXISTS transcript_url TEXT;
 CREATE INDEX IF NOT EXISTS tickets_open_guild_user ON tickets.open(guild_id, user_id);
 CREATE INDEX IF NOT EXISTS tickets_open_guild ON tickets.open(guild_id);
 CREATE INDEX IF NOT EXISTS tickets_topics_guild ON tickets.topics(guild_id);
+ALTER TABLE tickets.topics ADD COLUMN IF NOT EXISTS naming_pattern TEXT DEFAULT 'ticket-{user}';
 ALTER TABLE tickets.topics ADD COLUMN IF NOT EXISTS welcome_template TEXT;
 ALTER TABLE tickets.topics ADD COLUMN IF NOT EXISTS closed_category_id BIGINT;
 ALTER TABLE tickets.topics ADD COLUMN IF NOT EXISTS claim_effect TEXT DEFAULT 'none';
@@ -573,6 +577,59 @@ CREATE TABLE IF NOT EXISTS backups.settings (
     auto_components  TEXT[]      NOT NULL DEFAULT ARRAY['roles','channels','categories','overwrites','settings'],
     last_auto_at     TIMESTAMPTZ
 );
+ALTER TABLE tickets.open
+    ADD COLUMN IF NOT EXISTS closed_automatically BOOLEAN     NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS close_reason         TEXT,
+    ADD COLUMN IF NOT EXISTS claim_reason         TEXT,
+    ADD COLUMN IF NOT EXISTS reopen_reason        TEXT,
+    ADD COLUMN IF NOT EXISTS delete_reason        TEXT,
+    ADD COLUMN IF NOT EXISTS move_reason          TEXT,
+    ADD COLUMN IF NOT EXISTS reopened_at          TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS claimed_at           TIMESTAMPTZ;
+ALTER TABLE tickets.topics
+    ADD COLUMN IF NOT EXISTS panel_id                        INTEGER REFERENCES tickets.panel_configs(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS disabled                        BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS style                           TEXT    DEFAULT 'primary',
+    ADD COLUMN IF NOT EXISTS greeting_message                TEXT,
+    ADD COLUMN IF NOT EXISTS greeting_dm                     TEXT,
+    ADD COLUMN IF NOT EXISTS claim_message                   TEXT,
+    ADD COLUMN IF NOT EXISTS move_message                    TEXT,
+    ADD COLUMN IF NOT EXISTS close_message                   TEXT,
+    ADD COLUMN IF NOT EXISTS close_dm                        TEXT,
+    ADD COLUMN IF NOT EXISTS reopen_message                  TEXT,
+    ADD COLUMN IF NOT EXISTS reopen_dm                       TEXT,
+    ADD COLUMN IF NOT EXISTS inactivity_message              TEXT,
+    ADD COLUMN IF NOT EXISTS auto_close_message              TEXT,
+    ADD COLUMN IF NOT EXISTS auto_delete_message             TEXT,
+    ADD COLUMN IF NOT EXISTS required_roles_message          TEXT,
+    ADD COLUMN IF NOT EXISTS inactivity_secs                 INTEGER,
+    ADD COLUMN IF NOT EXISTS inactivity_do_once              BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS auto_close_secs                 INTEGER,
+    ADD COLUMN IF NOT EXISTS auto_close_do_once              BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS auto_delete_after_close_secs    INTEGER,
+    ADD COLUMN IF NOT EXISTS required_role_ids               BIGINT[] NOT NULL DEFAULT '{}',
+    ADD COLUMN IF NOT EXISTS require_all_roles               BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS creator_can_close               BOOLEAN NOT NULL DEFAULT TRUE,
+    ADD COLUMN IF NOT EXISTS close_on_leave                  BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS keep_creator_visible            BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS auto_close_starts_auto_delete   BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS keep_staff_visible_on_claim     BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS staff_can_speak_on_claim        BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS allow_claim_takeovers           BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS trainee_role_ids                BIGINT[] NOT NULL DEFAULT '{}',
+    ADD COLUMN IF NOT EXISTS trainees_can_claim              BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS trainees_can_close              BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS trainees_can_speak              BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS channel_name_format_override    TEXT,
+    ADD COLUMN IF NOT EXISTS claim_rename_template           TEXT,
+    ADD COLUMN IF NOT EXISTS close_rename_template           TEXT,
+    ADD COLUMN IF NOT EXISTS close_category_id               BIGINT,
+    ADD COLUMN IF NOT EXISTS claim_reason_popup              BOOLEAN NOT NULL DEFAULT TRUE,
+    ADD COLUMN IF NOT EXISTS close_reason_popup              BOOLEAN NOT NULL DEFAULT TRUE,
+    ADD COLUMN IF NOT EXISTS reopen_reason_popup             BOOLEAN NOT NULL DEFAULT TRUE,
+    ADD COLUMN IF NOT EXISTS delete_reason_popup             BOOLEAN NOT NULL DEFAULT TRUE,
+    ADD COLUMN IF NOT EXISTS form_id                         INTEGER,
+    ADD COLUMN IF NOT EXISTS claim_category_id               BIGINT;
 CREATE TABLE IF NOT EXISTS public.autoreact_cooldowns (
     guild_id bigint NOT NULL,
     ar_id bigint NOT NULL,
@@ -650,12 +707,14 @@ CREATE INDEX IF NOT EXISTS idx_streak_members_leaderboard
     );
 
 -- from slug 2026_05_01_full_dump.sql
+DROP TABLE IF EXISTS public.aliases CASCADE;
 CREATE TABLE IF NOT EXISTS public.aliases (
     guild_id bigint NOT NULL,
     alias text NOT NULL,
     command text NOT NULL
 );
 DO $$ BEGIN ALTER TABLE public.aliases ADD CONSTRAINT aliases_pkey PRIMARY KEY (guild_id, alias); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
+DROP TABLE IF EXISTS public.autoreact CASCADE;
 CREATE TABLE IF NOT EXISTS public.autoreact (
     id bigint NOT NULL DEFAULT nextval('autoreact_id_seq'::regclass),
     guild_id bigint NOT NULL,
@@ -664,24 +723,28 @@ CREATE TABLE IF NOT EXISTS public.autoreact (
 );
 DO $$ BEGIN ALTER TABLE public.autoreact ADD CONSTRAINT autoreact_guild_id_trigger_key UNIQUE (guild_id, trigger); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
 DO $$ BEGIN ALTER TABLE public.autoreact ADD CONSTRAINT autoreact_pkey PRIMARY KEY (id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
+DROP TABLE IF EXISTS public.autoreact_channels CASCADE;
 CREATE TABLE IF NOT EXISTS public.autoreact_channels (
     guild_id bigint NOT NULL,
     channel_id bigint NOT NULL,
     reactions TEXT[] NOT NULL DEFAULT '{}'::text[]
 );
 DO $$ BEGIN ALTER TABLE public.autoreact_channels ADD CONSTRAINT autoreact_channels_pkey PRIMARY KEY (guild_id, channel_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
+DROP TABLE IF EXISTS public.autoreact_roles CASCADE;
 CREATE TABLE IF NOT EXISTS public.autoreact_roles (
     guild_id bigint NOT NULL,
     role_id bigint NOT NULL,
     reactions TEXT[] NOT NULL DEFAULT '{}'::text[]
 );
 DO $$ BEGIN ALTER TABLE public.autoreact_roles ADD CONSTRAINT autoreact_roles_pkey PRIMARY KEY (guild_id, role_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
+DROP TABLE IF EXISTS public.autoreact_users CASCADE;
 CREATE TABLE IF NOT EXISTS public.autoreact_users (
     guild_id bigint NOT NULL,
     user_id bigint NOT NULL,
     reactions TEXT[] NOT NULL DEFAULT '{}'::text[]
 );
 DO $$ BEGIN ALTER TABLE public.autoreact_users ADD CONSTRAINT autoreact_users_pkey PRIMARY KEY (guild_id, user_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
+DROP TABLE IF EXISTS public.autoresponder_permissions CASCADE;
 CREATE TABLE IF NOT EXISTS public.autoresponder_permissions (
     id bigint NOT NULL DEFAULT nextval('autoresponder_permissions_id_seq'::regclass),
     guild_id bigint NOT NULL,
@@ -694,6 +757,7 @@ DO $$ BEGIN ALTER TABLE public.autoresponder_permissions ADD CONSTRAINT autoresp
 DO $$ BEGIN ALTER TABLE public.autoresponder_permissions ADD CONSTRAINT autoresponder_permissions_permission_type_check CHECK ((permission_type = ANY (ARRAY['allow'::text, 'deny'::text]))); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
 DO $$ BEGIN ALTER TABLE public.autoresponder_permissions ADD CONSTRAINT autoresponder_permissions_pkey PRIMARY KEY (id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
 DO $$ BEGIN ALTER TABLE public.autoresponder_permissions ADD CONSTRAINT autoresponder_permissions_target_type_check CHECK ((target_type = ANY (ARRAY['user'::text, 'channel'::text, 'role'::text]))); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
+DROP TABLE IF EXISTS public.autoresponders CASCADE;
 CREATE TABLE IF NOT EXISTS public.autoresponders (
     id bigint NOT NULL DEFAULT nextval('autoresponders_id_seq'::regclass),
     guild_id bigint NOT NULL,
@@ -706,6 +770,7 @@ CREATE TABLE IF NOT EXISTS public.autoresponders (
 );
 DO $$ BEGIN ALTER TABLE public.autoresponders ADD CONSTRAINT autoresponders_guild_id_trigger_key UNIQUE (guild_id, trigger); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
 DO $$ BEGIN ALTER TABLE public.autoresponders ADD CONSTRAINT autoresponders_pkey PRIMARY KEY (id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
+DROP TABLE IF EXISTS public.autorole CASCADE;
 CREATE TABLE IF NOT EXISTS public.autorole (
     guild_id bigint NOT NULL,
     role_id bigint NOT NULL,
@@ -713,11 +778,13 @@ CREATE TABLE IF NOT EXISTS public.autorole (
 );
 DO $$ BEGIN ALTER TABLE public.autorole ADD CONSTRAINT autorole_pkey PRIMARY KEY (guild_id, role_id, type); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
 DO $$ BEGIN ALTER TABLE public.autorole ADD CONSTRAINT autorole_type_check CHECK ((type = ANY (ARRAY['all'::text, 'bots'::text, 'humans'::text]))); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
+DROP TABLE IF EXISTS public.bind_managers CASCADE;
 CREATE TABLE IF NOT EXISTS public.bind_managers (
     guild_id bigint NOT NULL,
     role_id bigint NOT NULL
 );
 DO $$ BEGIN ALTER TABLE public.bind_managers ADD CONSTRAINT bind_managers_pkey PRIMARY KEY (guild_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
+DROP TABLE IF EXISTS public.binds CASCADE;
 CREATE TABLE IF NOT EXISTS public.binds (
     guild_id bigint NOT NULL,
     category text NOT NULL DEFAULT '',
@@ -725,12 +792,14 @@ CREATE TABLE IF NOT EXISTS public.binds (
     role_id bigint NOT NULL
 );
 DO $$ BEGIN ALTER TABLE public.binds ADD CONSTRAINT binds_pkey PRIMARY KEY (guild_id, category, name); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
+DROP TABLE IF EXISTS public.bind_category_managers CASCADE;
 CREATE TABLE IF NOT EXISTS public.bind_category_managers (
     guild_id bigint NOT NULL,
     category text NOT NULL,
     role_id bigint NOT NULL
 );
 DO $$ BEGIN ALTER TABLE public.bind_category_managers ADD CONSTRAINT bind_category_managers_pkey PRIMARY KEY (guild_id, category); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
+DROP TABLE IF EXISTS public.boost_settings CASCADE;
 CREATE TABLE IF NOT EXISTS public.boost_settings (
     guild_id bigint NOT NULL,
     channel_id bigint,
@@ -739,6 +808,7 @@ CREATE TABLE IF NOT EXISTS public.boost_settings (
     updated_at timestamp with time zone DEFAULT now()
 );
 DO $$ BEGIN ALTER TABLE public.boost_settings ADD CONSTRAINT boost_settings_pkey PRIMARY KEY (guild_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
+DROP TABLE IF EXISTS public.bump_settings CASCADE;
 CREATE TABLE IF NOT EXISTS public.bump_settings (
     guild_id bigint NOT NULL,
     channel_id bigint,
@@ -748,6 +818,7 @@ CREATE TABLE IF NOT EXISTS public.bump_settings (
     updated_at timestamp with time zone DEFAULT now()
 );
 DO $$ BEGIN ALTER TABLE public.bump_settings ADD CONSTRAINT bump_settings_pkey PRIMARY KEY (guild_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
+DROP TABLE IF EXISTS public.button_messages CASCADE;
 CREATE TABLE IF NOT EXISTS public.button_messages (
     id integer NOT NULL DEFAULT nextval('button_messages_id_seq'::regclass),
     guild_id bigint NOT NULL,
@@ -761,6 +832,7 @@ CREATE TABLE IF NOT EXISTS public.button_messages (
 );
 DO $$ BEGIN ALTER TABLE public.button_messages ADD CONSTRAINT button_messages_code_key UNIQUE (code); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
 DO $$ BEGIN ALTER TABLE public.button_messages ADD CONSTRAINT button_messages_pkey PRIMARY KEY (id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
+DROP TABLE IF EXISTS public.button_roles CASCADE;
 CREATE TABLE IF NOT EXISTS public.button_roles (
     id integer NOT NULL DEFAULT nextval('button_roles_id_seq'::regclass),
     guild_id bigint NOT NULL,
@@ -774,6 +846,7 @@ CREATE TABLE IF NOT EXISTS public.button_roles (
 );
 DO $$ BEGIN ALTER TABLE public.button_roles ADD CONSTRAINT button_roles_code_key UNIQUE (code); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
 DO $$ BEGIN ALTER TABLE public.button_roles ADD CONSTRAINT button_roles_pkey PRIMARY KEY (id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
+DROP TABLE IF EXISTS public.counters CASCADE;
 CREATE TABLE IF NOT EXISTS public.counters (
     guild_id bigint NOT NULL,
     channel_id bigint NOT NULL,
@@ -782,16 +855,19 @@ CREATE TABLE IF NOT EXISTS public.counters (
     updated_at timestamp with time zone DEFAULT now()
 );
 DO $$ BEGIN ALTER TABLE public.counters ADD CONSTRAINT counters_pkey PRIMARY KEY (guild_id, channel_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
+DROP TABLE IF EXISTS public.disabled_modules CASCADE;
 CREATE TABLE IF NOT EXISTS public.disabled_modules (
     guild_id bigint NOT NULL,
     module_name text NOT NULL
 );
 DO $$ BEGIN ALTER TABLE public.disabled_modules ADD CONSTRAINT disabled_modules_pkey PRIMARY KEY (guild_id, module_name); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
+DROP TABLE IF EXISTS public.giveaway_entrants CASCADE;
 CREATE TABLE IF NOT EXISTS public.giveaway_entrants (
     message_id bigint NOT NULL,
     user_id bigint NOT NULL
 );
 DO $$ BEGIN ALTER TABLE public.giveaway_entrants ADD CONSTRAINT giveaway_entrants_pkey PRIMARY KEY (message_id, user_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
+DROP TABLE IF EXISTS public.giveaways CASCADE;
 CREATE TABLE IF NOT EXISTS public.giveaways (
     message_id bigint NOT NULL,
     channel_id bigint NOT NULL,
@@ -812,6 +888,7 @@ CREATE TABLE IF NOT EXISTS public.giveaways (
     dm_winners boolean NOT NULL DEFAULT false
 );
 DO $$ BEGIN ALTER TABLE public.giveaways ADD CONSTRAINT giveaways_pkey PRIMARY KEY (message_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
+DROP TABLE IF EXISTS public.goodbye_settings CASCADE;
 CREATE TABLE IF NOT EXISTS public.goodbye_settings (
     guild_id bigint NOT NULL,
     channel_id bigint,
@@ -820,6 +897,7 @@ CREATE TABLE IF NOT EXISTS public.goodbye_settings (
     updated_at timestamp with time zone DEFAULT now()
 );
 DO $$ BEGIN ALTER TABLE public.goodbye_settings ADD CONSTRAINT goodbye_settings_pkey PRIMARY KEY (guild_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
+DROP TABLE IF EXISTS public.guild_donor CASCADE;
 CREATE TABLE IF NOT EXISTS public.guild_donor (
     guild_id bigint NOT NULL,
     ts double precision,
@@ -827,6 +905,7 @@ CREATE TABLE IF NOT EXISTS public.guild_donor (
     created_at timestamp with time zone DEFAULT now()
 );
 DO $$ BEGIN ALTER TABLE public.guild_donor ADD CONSTRAINT guild_donor_pkey PRIMARY KEY (guild_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
+DROP TABLE IF EXISTS public.invite_data CASCADE;
 CREATE TABLE IF NOT EXISTS public.invite_data (
     guild_id bigint NOT NULL,
     user_id bigint NOT NULL,
@@ -837,6 +916,7 @@ CREATE TABLE IF NOT EXISTS public.invite_data (
     rejoins integer NOT NULL DEFAULT 0
 );
 DO $$ BEGIN ALTER TABLE public.invite_data ADD CONSTRAINT invite_data_pkey PRIMARY KEY (guild_id, user_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
+DROP TABLE IF EXISTS public.joindm_settings CASCADE;
 CREATE TABLE IF NOT EXISTS public.joindm_settings (
     guild_id bigint NOT NULL,
     embed_code text,
@@ -844,22 +924,26 @@ CREATE TABLE IF NOT EXISTS public.joindm_settings (
     updated_at timestamp with time zone DEFAULT now()
 );
 DO $$ BEGIN ALTER TABLE public.joindm_settings ADD CONSTRAINT joindm_settings_pkey PRIMARY KEY (guild_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
+DROP TABLE IF EXISTS public.logging CASCADE;
 CREATE TABLE IF NOT EXISTS public.logging (
     guild_id bigint NOT NULL,
     event text NOT NULL,
     channel_id bigint NOT NULL
 );
 DO $$ BEGIN ALTER TABLE public.logging ADD CONSTRAINT logging_pkey PRIMARY KEY (guild_id, event); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
+DROP TABLE IF EXISTS public.logging_ignore CASCADE;
 CREATE TABLE IF NOT EXISTS public.logging_ignore (
     guild_id bigint NOT NULL,
     target_id bigint NOT NULL
 );
 DO $$ BEGIN ALTER TABLE public.logging_ignore ADD CONSTRAINT logging_ignore_pkey PRIMARY KEY (guild_id, target_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
+DROP TABLE IF EXISTS public.pagination CASCADE;
 CREATE TABLE IF NOT EXISTS public.pagination (
     guild_id bigint NOT NULL,
     name text NOT NULL
 );
 DO $$ BEGIN ALTER TABLE public.pagination ADD CONSTRAINT pagination_pkey PRIMARY KEY (guild_id, name); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
+DROP TABLE IF EXISTS public.pagination_messages CASCADE;
 CREATE TABLE IF NOT EXISTS public.pagination_messages (
     message_id bigint NOT NULL,
     guild_id bigint NOT NULL,
@@ -867,6 +951,7 @@ CREATE TABLE IF NOT EXISTS public.pagination_messages (
     current_page integer NOT NULL DEFAULT 1
 );
 DO $$ BEGIN ALTER TABLE public.pagination_messages ADD CONSTRAINT pagination_messages_pkey PRIMARY KEY (message_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
+DROP TABLE IF EXISTS public.pagination_pages CASCADE;
 CREATE TABLE IF NOT EXISTS public.pagination_pages (
     guild_id bigint NOT NULL,
     name text NOT NULL,
@@ -875,6 +960,7 @@ CREATE TABLE IF NOT EXISTS public.pagination_pages (
 );
 DO $$ BEGIN ALTER TABLE public.pagination_pages ADD CONSTRAINT pagination_pages_guild_id_name_fkey FOREIGN KEY (guild_id, name) REFERENCES pagination(guild_id, name) ON DELETE CASCADE; EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
 DO $$ BEGIN ALTER TABLE public.pagination_pages ADD CONSTRAINT pagination_pages_pkey PRIMARY KEY (guild_id, name, page_number); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
+DROP TABLE IF EXISTS public.reaction_roles CASCADE;
 CREATE TABLE IF NOT EXISTS public.reaction_roles (
     guild_id bigint NOT NULL,
     channel_id bigint NOT NULL,
@@ -930,6 +1016,7 @@ ALTER TABLE public.guild_donor
     ADD COLUMN IF NOT EXISTS slotted_at      TIMESTAMPTZ NOT NULL DEFAULT NOW();
 CREATE INDEX IF NOT EXISTS guild_donor_sponsor_idx
     ON public.guild_donor (sponsor_user_id);
+UPDATE public.guild_donor SET tier = 2 WHERE tier IS NULL OR tier = 0;
 
 -- from slug 2026_05_15_backups.sql
 CREATE TABLE IF NOT EXISTS backups.backups (
@@ -957,6 +1044,9 @@ CREATE TABLE IF NOT EXISTS backups.settings (
 -- from slug 2026_05_15_backups_short_id.sql
 ALTER TABLE backups.backups
     ADD COLUMN IF NOT EXISTS short_id TEXT;
+UPDATE backups.backups
+SET short_id = substr(md5(random()::text || id::text), 1, 12)
+WHERE short_id IS NULL;
 ALTER TABLE backups.backups
     ALTER COLUMN short_id SET NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_backups_short_id
@@ -1045,10 +1135,57 @@ ALTER TABLE public.autoresponders
     ADD COLUMN IF NOT EXISTS max_uses INTEGER,
     ADD COLUMN IF NOT EXISTS uses_count INTEGER NOT NULL DEFAULT 0,
     ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+UPDATE public.autoresponders SET match_mode = 'contains' WHERE strict = FALSE AND match_mode = 'exact';
 CREATE INDEX IF NOT EXISTS idx_autoresponders_guild_enabled ON public.autoresponders (guild_id, enabled);
+ALTER TABLE public.autoreact
+    ADD COLUMN IF NOT EXISTS name TEXT,
+    ADD COLUMN IF NOT EXISTS enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    ADD COLUMN IF NOT EXISTS match_mode TEXT NOT NULL DEFAULT 'contains',
+    ADD COLUMN IF NOT EXISTS case_sensitive BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS cooldown_seconds INTEGER NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS allowed_channels BIGINT[] NOT NULL DEFAULT '{}',
+    ADD COLUMN IF NOT EXISTS ignored_channels BIGINT[] NOT NULL DEFAULT '{}',
+    ADD COLUMN IF NOT EXISTS allowed_roles BIGINT[] NOT NULL DEFAULT '{}',
+    ADD COLUMN IF NOT EXISTS ignored_roles BIGINT[] NOT NULL DEFAULT '{}',
+    ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 CREATE INDEX IF NOT EXISTS idx_autoreact_guild_enabled ON public.autoreact (guild_id, enabled);
+ALTER TABLE public.timers
+    ADD COLUMN IF NOT EXISTS name TEXT,
+    ADD COLUMN IF NOT EXISTS enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    ADD COLUMN IF NOT EXISTS use_embed BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS embed_title TEXT,
+    ADD COLUMN IF NOT EXISTS embed_description TEXT,
+    ADD COLUMN IF NOT EXISTS embed_color INTEGER,
+    ADD COLUMN IF NOT EXISTS embed_author TEXT,
+    ADD COLUMN IF NOT EXISTS embed_author_icon TEXT,
+    ADD COLUMN IF NOT EXISTS embed_footer TEXT,
+    ADD COLUMN IF NOT EXISTS embed_footer_icon TEXT,
+    ADD COLUMN IF NOT EXISTS embed_thumbnail TEXT,
+    ADD COLUMN IF NOT EXISTS embed_image TEXT,
+    ADD COLUMN IF NOT EXISTS embed_template TEXT,
+    ADD COLUMN IF NOT EXISTS delete_previous BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS last_message_id BIGINT,
+    ADD COLUMN IF NOT EXISTS start_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS end_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS max_runs INTEGER,
+    ADD COLUMN IF NOT EXISTS run_count INTEGER NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 CREATE INDEX IF NOT EXISTS idx_timers_guild_enabled ON public.timers (guild_id, enabled);
+ALTER TABLE public.button_messages
+    ADD COLUMN IF NOT EXISTS name TEXT,
+    ADD COLUMN IF NOT EXISTS enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 CREATE INDEX IF NOT EXISTS idx_button_messages_guild ON public.button_messages (guild_id);
+CREATE TABLE IF NOT EXISTS public.autoresponder_cooldowns (
+    guild_id    BIGINT NOT NULL,
+    ar_id       BIGINT NOT NULL,
+    user_id     BIGINT NOT NULL,
+    last_fired  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (guild_id, ar_id, user_id)
+);
 CREATE INDEX IF NOT EXISTS idx_ar_cooldowns_last_fired ON public.autoresponder_cooldowns (last_fired);
 CREATE TABLE IF NOT EXISTS public.autoreact_cooldowns (
     guild_id    BIGINT NOT NULL,
@@ -1093,7 +1230,56 @@ CREATE INDEX IF NOT EXISTS idx_starboard_entries_board ON public.starboard_entri
 ALTER TABLE tickets.open ADD COLUMN IF NOT EXISTS transcript_url text;
 
 -- from slug 2026_05_22_tickets_phase1.sql
+ALTER TABLE tickets.topics
+    ADD COLUMN IF NOT EXISTS panel_id          integer REFERENCES tickets.panel_configs(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS disabled          boolean NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS style             text    DEFAULT 'primary',
+    ADD COLUMN IF NOT EXISTS greeting_message  text,
+    ADD COLUMN IF NOT EXISTS greeting_dm       text,
+    ADD COLUMN IF NOT EXISTS claim_message     text,
+    ADD COLUMN IF NOT EXISTS move_message      text,
+    ADD COLUMN IF NOT EXISTS close_message     text,
+    ADD COLUMN IF NOT EXISTS close_dm          text,
+    ADD COLUMN IF NOT EXISTS reopen_message    text,
+    ADD COLUMN IF NOT EXISTS reopen_dm         text,
+    ADD COLUMN IF NOT EXISTS inactivity_message      text,
+    ADD COLUMN IF NOT EXISTS auto_close_message      text,
+    ADD COLUMN IF NOT EXISTS auto_delete_message     text,
+    ADD COLUMN IF NOT EXISTS required_roles_message  text,
+    ADD COLUMN IF NOT EXISTS inactivity_secs        integer,
+    ADD COLUMN IF NOT EXISTS inactivity_do_once     boolean NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS auto_close_secs        integer,
+    ADD COLUMN IF NOT EXISTS auto_close_do_once     boolean NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS auto_delete_after_close_secs integer,
+    ADD COLUMN IF NOT EXISTS required_role_ids       bigint[] NOT NULL DEFAULT '{}',
+    ADD COLUMN IF NOT EXISTS require_all_roles        boolean NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS creator_can_close        boolean NOT NULL DEFAULT true,
+    ADD COLUMN IF NOT EXISTS close_on_leave           boolean NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS keep_creator_visible     boolean NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS auto_close_starts_auto_delete boolean NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS keep_staff_visible_on_claim  boolean NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS staff_can_speak_on_claim     boolean NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS allow_claim_takeovers        boolean NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS trainee_role_ids    bigint[] NOT NULL DEFAULT '{}',
+    ADD COLUMN IF NOT EXISTS trainees_can_claim  boolean NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS trainees_can_close  boolean NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS trainees_can_speak  boolean NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS channel_name_format_override text,
+    ADD COLUMN IF NOT EXISTS claim_rename_template         text,
+    ADD COLUMN IF NOT EXISTS close_rename_template         text,
+    ADD COLUMN IF NOT EXISTS close_category_id             bigint,
+    ADD COLUMN IF NOT EXISTS claim_reason_popup   boolean NOT NULL DEFAULT true,
+    ADD COLUMN IF NOT EXISTS close_reason_popup   boolean NOT NULL DEFAULT true,
+    ADD COLUMN IF NOT EXISTS reopen_reason_popup  boolean NOT NULL DEFAULT true,
+    ADD COLUMN IF NOT EXISTS delete_reason_popup  boolean NOT NULL DEFAULT true;
+ALTER TABLE tickets.topics
+    ADD COLUMN IF NOT EXISTS form_id integer REFERENCES tickets.forms(id) ON DELETE SET NULL;
+ALTER TABLE tickets.open ADD COLUMN IF NOT EXISTS auto_closed boolean NOT NULL DEFAULT false;
 ALTER TABLE tickets.open ADD COLUMN IF NOT EXISTS last_inactivity_notice_at timestamptz;
+
+-- from slug 2026_05_22_tickets_settings.sql
+ALTER TABLE tickets.topics
+    ADD COLUMN IF NOT EXISTS claim_category_id bigint;
 
 -- from slug 2026_05_23_bind_categories.sql
 ALTER TABLE public.binds ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT '';
@@ -1126,10 +1312,57 @@ ALTER TABLE tickets.open
     ADD COLUMN IF NOT EXISTS move_reason          TEXT,
     ADD COLUMN IF NOT EXISTS reopened_at          TIMESTAMPTZ,
     ADD COLUMN IF NOT EXISTS claimed_at           TIMESTAMPTZ;
+ALTER TABLE tickets.topics
+    ADD COLUMN IF NOT EXISTS panel_id                        INTEGER REFERENCES tickets.panel_configs(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS disabled                        BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS style                           TEXT    DEFAULT 'primary',
+    ADD COLUMN IF NOT EXISTS greeting_message                TEXT,
+    ADD COLUMN IF NOT EXISTS greeting_dm                     TEXT,
+    ADD COLUMN IF NOT EXISTS claim_message                   TEXT,
+    ADD COLUMN IF NOT EXISTS move_message                    TEXT,
+    ADD COLUMN IF NOT EXISTS close_message                   TEXT,
+    ADD COLUMN IF NOT EXISTS close_dm                        TEXT,
+    ADD COLUMN IF NOT EXISTS reopen_message                  TEXT,
+    ADD COLUMN IF NOT EXISTS reopen_dm                       TEXT,
+    ADD COLUMN IF NOT EXISTS inactivity_message              TEXT,
+    ADD COLUMN IF NOT EXISTS auto_close_message              TEXT,
+    ADD COLUMN IF NOT EXISTS auto_delete_message             TEXT,
+    ADD COLUMN IF NOT EXISTS required_roles_message          TEXT,
+    ADD COLUMN IF NOT EXISTS inactivity_secs                 INTEGER,
+    ADD COLUMN IF NOT EXISTS inactivity_do_once              BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS auto_close_secs                 INTEGER,
+    ADD COLUMN IF NOT EXISTS auto_close_do_once              BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS auto_delete_after_close_secs    INTEGER,
+    ADD COLUMN IF NOT EXISTS required_role_ids               BIGINT[] NOT NULL DEFAULT '{}',
+    ADD COLUMN IF NOT EXISTS require_all_roles               BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS creator_can_close               BOOLEAN NOT NULL DEFAULT TRUE,
+    ADD COLUMN IF NOT EXISTS close_on_leave                  BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS keep_creator_visible            BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS auto_close_starts_auto_delete   BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS keep_staff_visible_on_claim     BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS staff_can_speak_on_claim        BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS allow_claim_takeovers           BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS trainee_role_ids                BIGINT[] NOT NULL DEFAULT '{}',
+    ADD COLUMN IF NOT EXISTS trainees_can_claim              BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS trainees_can_close              BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS trainees_can_speak              BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS channel_name_format_override    TEXT,
+    ADD COLUMN IF NOT EXISTS claim_rename_template           TEXT,
+    ADD COLUMN IF NOT EXISTS close_rename_template           TEXT,
+    ADD COLUMN IF NOT EXISTS close_category_id               BIGINT,
+    ADD COLUMN IF NOT EXISTS claim_reason_popup              BOOLEAN NOT NULL DEFAULT TRUE,
+    ADD COLUMN IF NOT EXISTS close_reason_popup              BOOLEAN NOT NULL DEFAULT TRUE,
+    ADD COLUMN IF NOT EXISTS reopen_reason_popup             BOOLEAN NOT NULL DEFAULT TRUE,
+    ADD COLUMN IF NOT EXISTS delete_reason_popup             BOOLEAN NOT NULL DEFAULT TRUE,
+    ADD COLUMN IF NOT EXISTS form_id                         INTEGER REFERENCES tickets.forms(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS claim_category_id               BIGINT;
 
 -- from slug 2026_05_28_tickets_topic_hash.sql
 ALTER TABLE tickets.topics
     ADD COLUMN IF NOT EXISTS hash TEXT;
+UPDATE tickets.topics
+   SET hash = encode(gen_random_bytes(4), 'hex')
+ WHERE hash IS NULL;
 ALTER TABLE tickets.topics
     ALTER COLUMN hash SET NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_tickets_topics_hash
