@@ -1,14 +1,4 @@
-"""In-memory stand-ins for slug's Redis client and rate limiter.
-
-Alfred is one process, so a dict does the job Redis did for slug: short-lived
-caches, locks, counters, and the anti-nuke undo buffers. Values are lost on
-restart, which slug's callers already tolerate (they fall back to the database
-when a key is missing, and undo buffers only matter for a few minutes).
-Covers exactly the commands slug's ported code uses (strings, sets, lists,
-expiry, scan, pipelines). Values are stored as strings, like Redis with
-decode_responses=True.
-ponytail: single process only; swap for real Redis if Alfred ever shards.
-"""
+"""In-memory Redis client and rate limiter."""
 
 import fnmatch
 import random
@@ -18,10 +8,8 @@ from collections import deque
 
 class MemoryRedis:
     def __init__(self):
-        self._data: dict[str, object] = {}  # str | set[str] | list[str]
+        self._data: dict[str, object] = {}
         self._exp: dict[str, float] = {}
-
-    # --- internals ---------------------------------------------------------
 
     def _alive(self, key: str) -> bool:
         exp = self._exp.get(key)
@@ -39,11 +27,9 @@ class MemoryRedis:
         return value
 
     def _bound(self) -> None:
-        if len(self._data) > 50_000:  # drop expired keys now and then
+        if len(self._data) > 50_000:
             for k in list(self._data):
                 self._alive(k)
-
-    # --- strings -----------------------------------------------------------
 
     async def get(self, key: str):
         return self._get(key, str)
@@ -66,13 +52,11 @@ class MemoryRedis:
 
     async def incr(self, key: str, amount: int = 1) -> int:
         value = int(self._get(key, str) or 0) + amount
-        self._data[key] = str(value)  # keeps any expiry, like Redis
+        self._data[key] = str(value)
         return value
 
     async def decr(self, key: str, amount: int = 1) -> int:
         return await self.incr(key, -amount)
-
-    # --- keys --------------------------------------------------------------
 
     async def delete(self, *keys: str) -> int:
         n = 0
@@ -100,9 +84,7 @@ class MemoryRedis:
 
     async def scan(self, cursor: int = 0, match: str = "*", count: int = 10):
         keys = [k for k in list(self._data) if self._alive(k) and fnmatch.fnmatchcase(k, match)]
-        return 0, keys  # everything in one pass
-
-    # --- sets --------------------------------------------------------------
+        return 0, keys
 
     def _set(self, key: str) -> set:
         value = self._get(key, set)
@@ -137,8 +119,6 @@ class MemoryRedis:
         s.difference_update(picked)
         return picked if count is not None else picked[0]
 
-    # --- lists -------------------------------------------------------------
-
     async def rpush(self, key: str, *values) -> int:
         lst = self._get(key, list)
         if lst is None:
@@ -151,8 +131,6 @@ class MemoryRedis:
         lst = self._get(key, list) or []
         end = len(lst) if end == -1 else end + 1
         return lst[start:end]
-
-    # --- pipelines -----------------------------------------------------------
 
     def pipeline(self, *_, **__) -> "_Pipeline":
         return _Pipeline(self)

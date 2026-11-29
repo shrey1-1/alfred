@@ -6,6 +6,7 @@ import os
 from typing import Any, Optional
 
 import aiohttp
+from discord.http import Route
 
 from bot.slug.compat import log
 
@@ -24,7 +25,7 @@ class Squall:
         self,
         base_url: str = _DEFAULT_BASE,
     ) -> None:
-        self.base_url = base_url.rstrip("/")
+        self.base_url = base_url.rstrip("/") if base_url else ""
         self._session: Optional[aiohttp.ClientSession] = None
 
     @classmethod
@@ -38,7 +39,6 @@ class Squall:
         cls,
         base_url: Optional[str] = None,
     ) -> "Squall":
-        # Alfred: bot/squall.py owns Route.BASE (with health checks and fallback).
         return cls(base_url) if base_url else cls.get()
 
     async def start(self) -> None:
@@ -58,6 +58,14 @@ class Squall:
             await self._session.close()
             self._session = None
 
+    def _resolve_url(self, path: str) -> str:
+        base = Route.BASE.rstrip("/")
+        if path.startswith("/api/v10"):
+            path = path[len("/api/v10") :]
+        if not path.startswith("/"):
+            path = f"/{path}"
+        return f"{base}{path}"
+
     async def request(
         self,
         method: str,
@@ -75,14 +83,12 @@ class Squall:
             headers["X-Squall-Priority"] = priority
         if reason:
             headers["X-Audit-Log-Reason"] = reason
-        # Alfred: follow whichever base Alfred uses right now (squall, or Discord
-        # directly while squall is down; see bot/squall.py), and authenticate
-        # ourselves: Alfred's squall holds no default token.
-        import discord.http
 
-        base = discord.http.Route.BASE.removesuffix("/api/v10")
-        url = f"{base}{path}"
-        headers["Authorization"] = f"Bot {os.environ['DISCORD_TOKEN']}"
+        token = os.environ.get("DISCORD_TOKEN")
+        if token:
+            headers["Authorization"] = f"Bot {token}"
+
+        url = self._resolve_url(path)
         async with self._session.request(
             method,
             url,
