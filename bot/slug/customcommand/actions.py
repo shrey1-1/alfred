@@ -10,6 +10,16 @@ import discord
 from bot.slug.compat import FakePerms, MissingFakePermission
 from bot.slug.compat import DISCORD_ROLE_MENTION, DISCORD_USER_MENTION
 
+
+def _author_can_grant(ctx, role) -> bool:
+    """Alfred: the invoker must outrank the role, and it can't carry dangerous permissions."""
+    from bot.slug.compat import SafeRole
+
+    if ctx.author.id == ctx.guild.owner_id:
+        return True
+    return role < ctx.author.top_role and not SafeRole._is_dangerous(role)
+
+
 ACTION_PERMISSIONS: dict[str, str] = {
     "mod.ban": "ban_members",
     "mod.softban": "ban_members",
@@ -322,8 +332,15 @@ async def _dispatch_one(
                 return _member_error(target_token), None
             if not role:
                 return _role_error(role_token), None
-            if not role.is_assignable() or role.permissions.administrator:
-                return f"can't manage the role **{role.name}** (too high or an admin role).", None
+            if (
+                not role.is_assignable()
+                or role.permissions.administrator
+                or not _author_can_grant(ctx, role)
+            ):
+                return (
+                    f"can't manage the role **{role.name}** (too high, admin or dangerous).",
+                    None,
+                )
             if await is_immune(bot, ctx, member):
                 return None, None
             mode = action_key.rsplit(".", 1)[1]
@@ -364,8 +381,15 @@ async def _dispatch_one(
                 return _role_error(role_token), None
             if not duration_secs:
                 return _duration_error(duration_token), None
-            if not role.is_assignable() or role.permissions.administrator:
-                return f"can't manage the role **{role.name}** (too high or an admin role).", None
+            if (
+                not role.is_assignable()
+                or role.permissions.administrator
+                or not _author_can_grant(ctx, role)
+            ):
+                return (
+                    f"can't manage the role **{role.name}** (too high, admin or dangerous).",
+                    None,
+                )
             if await is_immune(bot, ctx, member):
                 return None, None
             duration_secs = min(duration_secs, 28 * 86400)
@@ -395,8 +419,15 @@ async def _dispatch_one(
                 return _member_error(target_token), None
             if not role:
                 return _role_error(role_token), None
-            if not role.is_assignable() or role.permissions.administrator:
-                return f"can't manage the role **{role.name}** (too high or an admin role).", None
+            if (
+                not role.is_assignable()
+                or role.permissions.administrator
+                or not _author_can_grant(ctx, role)
+            ):
+                return (
+                    f"can't manage the role **{role.name}** (too high, admin or dangerous).",
+                    None,
+                )
             if await is_immune(bot, ctx, member):
                 return None, None
             audit = f"{author} / {reason}"[:512]

@@ -367,7 +367,8 @@ async def dispatch_custom_command(
     if output.respond_to:
         output.respond_to = resolve_directive_refs(output.respond_to, values)
 
-    if output.no_hierarchy:
+    # Alfred: only the server owner may skip hierarchy checks.
+    if output.no_hierarchy and ctx.author.id == ctx.guild.owner_id:
         ctx._modrole_bypass = True
 
     from bot.slug.customcommand.actions import (
@@ -385,7 +386,8 @@ async def dispatch_custom_command(
 
     needed_perms = required_permissions_for(base_script)
     for perm in needed_perms:
-        if not await check_permission(ctx, perm) and not is_explicitly_allowed(row, ctx):
+        # Alfred: an allow-list entry never replaces the permission an action needs.
+        if not await check_permission(ctx, perm):
             await ctx.send(f"You need the `{perm}` permission to use `{name}`.")
             return True
 
