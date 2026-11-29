@@ -5,11 +5,13 @@ import logging
 import pkgutil
 import time
 
+import aiohttp
 import discord
 from discord.ext import commands
 
 import cogs
 from bot import config, db, errors, squall
+from bot.context import Context, LockSettings
 
 log = logging.getLogger("alfred")
 
@@ -31,6 +33,8 @@ class Alfred(commands.Bot):
         self.cfg = cfg
         self.started_at = time.time()
         self.pool = None
+        self.db = None  # same pool; the name slug-derived cogs use
+        self.session: aiohttp.ClientSession | None = None
         self.settings: db.GuildSettings
 
     async def _prefix(self, bot, message: discord.Message) -> list[str]:
@@ -43,12 +47,25 @@ class Alfred(commands.Bot):
         self.pool = await db.connect(
             self.cfg.postgres_dsn, self.cfg.postgres_min_size, self.cfg.postgres_max_size
         )
+        self.db = self.pool
+        self.session = aiohttp.ClientSession()
         await db.migrate(self.pool)
         self.settings = db.GuildSettings(self.pool)
         for mod in pkgutil.iter_modules(cogs.__path__, "cogs."):
             if mod.ispkg:
                 await self.load_extension(mod.name)
                 log.info("loaded %s", mod.name)
+
+    async def get_context(self, origin, *, cls=Context):
+        ctx = await super().get_context(origin, cls=cls)
+        if ctx.guild and ctx.command:
+            ctx.settings = LockSettings(
+                self,
+                ctx.guild,
+                await self.settings.get(ctx.guild.id, "lock_role_id"),
+                await self.settings.get(ctx.guild.id, "lock_ignore_ids"),
+            )
+        return ctx
 
     async def on_ready(self) -> None:
         via = "squall" if squall.using_squall() else "Discord directly"
@@ -59,6 +76,8 @@ class Alfred(commands.Bot):
 
     async def close(self) -> None:
         await super().close()
+        if self.session:
+            await self.session.close()
         if self.pool:
             await self.pool.close()
 

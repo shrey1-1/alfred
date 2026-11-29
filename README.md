@@ -46,4 +46,4 @@ python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 
 ## Credits
 
-The feature set is modelled on [slug](https://github.com/slug-discord/slug) (MIT). Alfred is a separate implementation and contains none of slug's code.
+The feature set is modelled on [slug](https://github.com/slug-discord/slug) (MIT License, Copyright (c) 2026 slug). Parts of Alfred are copied from slug and keep that notice: `cogs/modtools/`, `locales/en.json` and `migrations/003_modtools.sql`. [squall](https://github.com/wanderer-npm/squall) (MIT) is vendored in `vendor/squall/`.

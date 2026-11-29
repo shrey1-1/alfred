@@ -89,3 +89,20 @@ async def test_migrations_and_settings_survive_restart():
         assert await db.GuildSettings(pool).get(42, "prefix") == "?"
     finally:
         await pool.close()
+
+
+async def test_all_cogs_load(monkeypatch):
+    """Every feature package imports and registers without name clashes."""
+    import pkgutil
+
+    import cogs
+    from bot.main import Alfred
+
+    monkeypatch.setenv("DISCORD_TOKEN", "t")
+    monkeypatch.setenv("POSTGRES_PASSWORD", "p")
+    bot = Alfred(config.load())
+    for mod in pkgutil.iter_modules(cogs.__path__, "cogs."):
+        await bot.load_extension(mod.name)
+    assert {"Core", "Moderation", "ModTools"} <= set(bot.cogs)
+    assert bot.get_command("lockdown") and bot.get_command("jail") and bot.get_command("ban")
+    await bot.close()
