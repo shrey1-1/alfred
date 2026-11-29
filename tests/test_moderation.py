@@ -113,7 +113,7 @@ async def test_user_url_fetches_block_internal_addresses():
 
 
 def test_role_copy_cannot_grant_more_than_author_has():
-    from cogs.modtools.compat import RoleAssignmentError, granted_permissions
+    from bot.slug.compat import RoleAssignmentError, granted_permissions
 
     author = SimpleNamespace(id=2, guild_permissions=discord.Permissions(manage_roles=True))
     ctx = SimpleNamespace(author=author, guild=SimpleNamespace(owner_id=1))
