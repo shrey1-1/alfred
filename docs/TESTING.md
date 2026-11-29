@@ -15,6 +15,12 @@ person on the test server. Prefix on the test server is `?`. Tick items as they 
 - [ ] Ban again, appeal, press Deny: alt gets a "denied" DM; a second appeal for that ban is refused
 - [ ] Someone without Ban Members presses Accept: refused
 
+## No-prefix and multi-emoji (untested)
+- [ ] As an admin: `?noprefix`, then `ping` (no prefix) replies; `noprefix` turns it off
+- [ ] Remove your Administrator role: `ping` without prefix stops working
+- [ ] A non-admin can't run `?noprefix`
+- [ ] `?emoji add many :a: :b: :c:` (emojis from another server) adds all three; also try replying to a message with `?emoji many`
+
 ## Phase 2 (untested)
 Each feature: configure it, restart the bot (`sudo docker compose restart bot`), confirm it still works.
 

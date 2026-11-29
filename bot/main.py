@@ -32,6 +32,7 @@ class Alfred(commands.Bot):
         )
         self.cfg = cfg
         self.started_at = time.time()
+        self._noprefix: dict[int, set[int]] = {}
         self.pool = None
         self.db = None  # same pool; the name slug-derived cogs use
         self.session: aiohttp.ClientSession | None = None
@@ -41,7 +42,28 @@ class Alfred(commands.Bot):
         prefix = self.DEFAULT_PREFIX
         if message.guild:
             prefix = await self.settings.get(message.guild.id, "prefix") or self.DEFAULT_PREFIX
-        return commands.when_mentioned_or(prefix)(bot, message)
+        prefixes = commands.when_mentioned_or(prefix)(bot, message)
+        if await self.uses_noprefix(message):
+            prefixes.append("")  # must stay last: it matches everything
+        return prefixes
+
+    async def noprefix_members(self, guild_id: int) -> set[int]:
+        if guild_id not in self._noprefix:
+            rows = await self.pool.fetch(
+                "SELECT user_id FROM noprefix WHERE guild_id = $1", guild_id
+            )
+            self._noprefix[guild_id] = {r["user_id"] for r in rows}
+        return self._noprefix[guild_id]
+
+    async def uses_noprefix(self, message: discord.Message) -> bool:
+        """Opted in, and still an administrator of this server."""
+        author = message.author
+        return (
+            message.guild is not None
+            and isinstance(author, discord.Member)
+            and author.guild_permissions.administrator
+            and author.id in await self.noprefix_members(message.guild.id)
+        )
 
     async def setup_hook(self) -> None:
         self.pool = await db.connect(

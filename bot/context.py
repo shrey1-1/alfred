@@ -77,6 +77,12 @@ class _Confirm(discord.ui.View):
 
 class Context(commands.Context):
     settings: LockSettings | None = None
+    response: discord.Message | None = None  # last message sent by this context
+
+    async def send(self, *args, **kwargs):
+        message = await super().send(*args, **kwargs)
+        self.response = message
+        return message
 
     async def tr(self, key: str, **kwargs) -> str:
         return tr(key, **kwargs)
