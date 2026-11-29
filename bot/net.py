@@ -70,5 +70,8 @@ def public_session() -> aiohttp.ClientSession:
         connector=aiohttp.TCPConnector(resolver=PublicResolver()),
         trace_configs=[trace],
         response_class=CappedResponse,
+        # Count raw bytes: no transparent decompression that could expand past MAX_BODY.
+        auto_decompress=False,
+        headers={"Accept-Encoding": "identity"},
         timeout=aiohttp.ClientTimeout(total=20),
     )

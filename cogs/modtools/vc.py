@@ -162,6 +162,8 @@ class VcMixin(MixinMeta):
             return await ctx.warn(await ctx.tr("cogs.mod.vc.not_in_voice"))
 
         channel = ctx.author.voice.channel
+        if not author_manages(ctx, channel):
+            raise UserError("You need Manage Channels in your voice channel.")
         members = channel.members
 
         if len(members) == 1:
@@ -304,6 +306,8 @@ class VcMixin(MixinMeta):
             return await ctx.warn(await ctx.tr("cogs.mod.vc.not_in_voice"))
 
         channel = ctx.author.voice.channel
+        if not author_manages(ctx, channel):
+            raise UserError("You need Manage Channels in your voice channel.")
         failed = []
         for member in channel.members:
             if not can_act(ctx, member):
@@ -339,6 +343,8 @@ class VcMixin(MixinMeta):
             return await ctx.warn(await ctx.tr("cogs.mod.vc.not_in_voice"))
 
         channel = ctx.author.voice.channel
+        if not author_manages(ctx, channel):
+            raise UserError("You need Manage Channels in your voice channel.")
         failed = []
         for member in channel.members:
             if not can_act(ctx, member):
@@ -428,6 +434,8 @@ class VcMixin(MixinMeta):
             return await ctx.warn(await ctx.tr("cogs.mod.vc.not_in_voice"))
 
         channel = ctx.author.voice.channel
+        if not author_manages(ctx, channel):
+            raise UserError("You need Manage Channels in your voice channel.")
         failed = []
         for member in channel.members:
             if not can_act(ctx, member):
@@ -463,6 +471,8 @@ class VcMixin(MixinMeta):
             return await ctx.warn(await ctx.tr("cogs.mod.vc.not_in_voice"))
 
         channel = ctx.author.voice.channel
+        if not author_manages(ctx, channel):
+            raise UserError("You need Manage Channels in your voice channel.")
         failed = []
         for member in channel.members:
             if not can_act(ctx, member):
@@ -499,6 +509,8 @@ class VcMixin(MixinMeta):
 
         try:
             channel = ctx.author.voice.channel
+            if not author_manages(ctx, channel):
+                raise UserError("You need Manage Channels in your voice channel.")
             await channel.edit(user_limit=limit)
             await ctx.approve(
                 await ctx.tr(
@@ -516,6 +528,8 @@ class VcMixin(MixinMeta):
 
         try:
             channel = ctx.author.voice.channel
+            if not author_manages(ctx, channel):
+                raise UserError("You need Manage Channels in your voice channel.")
             await channel.set_permissions(ctx.guild.default_role, view_channel=False)
             await ctx.approve(
                 await ctx.tr("cogs.mod.vc.hide.success", channel_mention=channel.mention)
@@ -531,6 +545,8 @@ class VcMixin(MixinMeta):
 
         try:
             channel = ctx.author.voice.channel
+            if not author_manages(ctx, channel):
+                raise UserError("You need Manage Channels in your voice channel.")
             await channel.set_permissions(ctx.guild.default_role, view_channel=True)
             await ctx.approve(
                 await ctx.tr("cogs.mod.vc.unhide.success", channel_mention=channel.mention)
@@ -546,6 +562,8 @@ class VcMixin(MixinMeta):
 
         try:
             channel = ctx.author.voice.channel
+            if not author_manages(ctx, channel):
+                raise UserError("You need Manage Channels in your voice channel.")
             await channel.set_permissions(ctx.guild.default_role, connect=False)
             await ctx.approve(
                 await ctx.tr("cogs.mod.vc.lock.success", channel_mention=channel.mention)
@@ -561,6 +579,8 @@ class VcMixin(MixinMeta):
 
         try:
             channel = ctx.author.voice.channel
+            if not author_manages(ctx, channel):
+                raise UserError("You need Manage Channels in your voice channel.")
             await channel.set_permissions(ctx.guild.default_role, connect=True)
             await ctx.approve(
                 await ctx.tr("cogs.mod.vc.unlock.success", channel_mention=channel.mention)
@@ -576,6 +596,8 @@ class VcMixin(MixinMeta):
 
         try:
             channel = ctx.author.voice.channel
+            if not author_manages(ctx, channel):
+                raise UserError("You need Manage Channels in your voice channel.")
             await channel.edit(name=name)
             await ctx.approve(await ctx.tr("cogs.mod.vc.rename.success", name=name))
         except Exception:
@@ -592,6 +614,8 @@ class VcMixin(MixinMeta):
             return await ctx.warn(await ctx.tr("cogs.mod.vc.not_in_voice"))
 
         channel = ctx.author.voice.channel
+        if not author_manages(ctx, channel):
+            raise UserError("You need Manage Channels in your voice channel.")
         failed = []
         for member in channel.members:
             if not can_act(ctx, member):
@@ -619,6 +643,8 @@ class VcMixin(MixinMeta):
             return await ctx.warn(await ctx.tr("cogs.mod.vc.not_in_voice"))
 
         channel = ctx.author.voice.channel
+        if not author_manages(ctx, channel):
+            raise UserError("You need Manage Channels in your voice channel.")
         members = [member.mention for member in channel.members]
 
         paginator = Paginator(
@@ -635,6 +661,8 @@ class VcMixin(MixinMeta):
             return await ctx.warn(await ctx.tr("cogs.mod.vc.not_in_voice"))
 
         channel = ctx.author.voice.channel
+        if not author_manages(ctx, channel):
+            raise UserError("You need Manage Channels in your voice channel.")
         try:
             await channel.edit(status=status)
             await ctx.approve(await ctx.tr("cogs.mod.vc.status.success", status=status))
