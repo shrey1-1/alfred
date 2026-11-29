@@ -95,6 +95,33 @@ class Core(commands.Cog):
         await self.bot.settings.set(ctx.guild.id, "prefix", new)
         await ctx.send(f"Prefix set to `{new}`.")
 
+    @commands.hybrid_command()
+    @commands.guild_only()
+    @commands.has_permissions(administrator=True)
+    @app_commands.default_permissions(administrator=True)
+    async def noprefix(self, ctx: commands.Context):
+        """Toggle running commands without a prefix, for you in this server (admins only)."""
+        users = await self.bot.noprefix_members(ctx.guild.id)
+        if ctx.author.id in users:
+            await self.bot.pool.execute(
+                "DELETE FROM noprefix WHERE guild_id = $1 AND user_id = $2",
+                ctx.guild.id,
+                ctx.author.id,
+            )
+            users.discard(ctx.author.id)
+            return await ctx.send("No-prefix is **off** for you here.", ephemeral=True)
+        await self.bot.pool.execute(
+            "INSERT INTO noprefix (guild_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING",
+            ctx.guild.id,
+            ctx.author.id,
+        )
+        users.add(ctx.author.id)
+        await ctx.send(
+            "No-prefix is **on** for you here: messages starting with a command name run it "
+            "(e.g. `ban @user`). Run `noprefix` again to turn it off.",
+            ephemeral=True,
+        )
+
     # --- owner ----------------------------------------------------------
 
     @commands.command(hidden=True)
