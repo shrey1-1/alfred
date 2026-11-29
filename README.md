@@ -2,7 +2,7 @@
 
 An all-in-one Discord bot: moderation, server setup, anti-nuke and anti-raid, tickets, leveling, economy, games, music, and a web dashboard.
 
-> Status: Phase 0 (core) done. Phase 1 next. See [docs/PLAN.md](docs/PLAN.md) for the full plan.
+> Status: Phases 0 and 1 done; Phase 2 written, awaiting Discord testing (docs/TESTING.md). See [docs/PLAN.md](docs/PLAN.md) for the full plan.
 
 ## Stack
 
@@ -15,7 +15,7 @@ An all-in-one Discord bot: moderation, server setup, anti-nuke and anti-raid, ti
 ## Roadmap
 
 - [x] **Phase 0: Core.** Skeleton, config, database and migrations, per-server settings, permission checks, error handling, help, squall hookup, CI
-- [ ] **Phase 1: Moderation.** Ban, kick, timeout, warn, cases, purge, lockdown, jail, role and channel tools, appeals, mod log
+- [x] **Phase 1: Moderation.** Ban, kick, timeout, warn, cases, purge, lockdown, jail, role and channel tools, appeals, mod log
 - [ ] **Phase 2: Server setup.** Welcome and goodbye, auto-role, reaction and button roles, logging, starboard, sticky messages, auto-responders, custom commands, tags, embeds, suggestions, giveaways, timers, counters, vanity and booster roles, backups
 - [ ] **Phase 3: Security.** Anti-nuke, anti-raid, filter, verification, anti-bot, quarantine, honeypot
 - [ ] **Phase 4: Tickets.** Panels, forms, claiming, transcripts, applications
@@ -46,4 +46,4 @@ python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 
 ## Credits
 
-The feature set is modelled on [slug](https://github.com/slug-discord/slug) (MIT License, Copyright (c) 2026 slug). Parts of Alfred are copied from slug and keep that notice: `cogs/modtools/`, `locales/en.json` and `migrations/003_modtools.sql`. [squall](https://github.com/wanderer-npm/squall) (MIT) is vendored in `vendor/squall/`.
+The feature set is modelled on [slug](https://github.com/slug-discord/slug) (MIT License, Copyright (c) 2026 slug). Parts of Alfred are copied from slug and keep that notice: `bot/slug/`, `cogs/modtools/`, `cogs/setup/`, `locales/en.json`, `migrations/003_modtools.sql` and `migrations/005_setup.sql`. [squall](https://github.com/wanderer-npm/squall) (MIT) is vendored in `vendor/squall/`.
