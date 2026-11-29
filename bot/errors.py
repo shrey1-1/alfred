@@ -11,6 +11,10 @@ from discord.ext import commands
 log = logging.getLogger(__name__)
 
 
+class UserError(commands.CommandError):
+    """Raise with a message to show it to the user as-is."""
+
+
 def _perms(names: list[str]) -> str:
     return ", ".join(n.replace("_", " ").replace("guild", "server").title() for n in names)
 
@@ -30,7 +34,7 @@ def user_message(error: Exception) -> str | None:
             return "That command is for the bot owner."
         case commands.CommandOnCooldown():
             return f"Slow down. Try again in {error.retry_after:.0f}s."
-        case commands.UserInputError():
+        case UserError() | commands.UserInputError():
             return str(error)
         case commands.CheckFailure() | app_commands.CheckFailure():
             return "You can't use that here."

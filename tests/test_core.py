@@ -71,19 +71,21 @@ DB_URL = os.environ.get("TEST_DATABASE_URL")
 async def test_migrations_and_settings_survive_restart():
     pool = await db.connect(DB_URL, 1, 2)
     try:
-        await pool.execute("DROP TABLE IF EXISTS guild_settings, schema_migrations")
-        assert await db.migrate(pool) == ["001_core.sql"]
+        await pool.execute("DROP TABLE IF EXISTS guild_settings, cases, schema_migrations")
+        assert (await db.migrate(pool))[0] == "001_core.sql"
         assert await db.migrate(pool) == []  # idempotent
 
         settings = db.GuildSettings(pool)
-        assert await settings.prefix(42) is None
-        await settings.set_prefix(42, "?")
+        assert await settings.get(42, "prefix") is None
+        await settings.set(42, "prefix", "?")
+        with pytest.raises(KeyError):
+            await settings.get(42, "prefix; DROP TABLE cases")
     finally:
         await pool.close()
 
     # A fresh pool and cache stand in for a restart.
     pool = await db.connect(DB_URL, 1, 2)
     try:
-        assert await db.GuildSettings(pool).prefix(42) == "?"
+        assert await db.GuildSettings(pool).get(42, "prefix") == "?"
     finally:
         await pool.close()

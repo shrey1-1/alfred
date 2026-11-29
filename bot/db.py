@@ -44,24 +44,42 @@ async def migrate(pool: asyncpg.Pool, directory: Path = MIGRATIONS) -> list[str]
 
 
 class GuildSettings:
-    """Cached per-server settings. Every write goes to the database first."""
+    """Cached per-server settings, one column of guild_settings each.
+
+    Writes go to the database first. Column names are checked against the
+    table itself, so they are never user input in the SQL.
+    """
 
     def __init__(self, pool: asyncpg.Pool):
         self.pool = pool
-        self._prefix: dict[int, str | None] = {}
+        self._cache: dict[tuple[int, str], object] = {}
+        self._columns: set[str] = set()
 
-    async def prefix(self, guild_id: int) -> str | None:
-        if guild_id not in self._prefix:
-            self._prefix[guild_id] = await self.pool.fetchval(
-                "SELECT prefix FROM guild_settings WHERE guild_id = $1", guild_id
+    async def _check(self, column: str) -> None:
+        if not self._columns:
+            rows = await self.pool.fetch(
+                "SELECT column_name FROM information_schema.columns"
+                " WHERE table_name = 'guild_settings'"
             )
-        return self._prefix[guild_id]
+            self._columns = {r["column_name"] for r in rows} - {"guild_id"}
+        if column not in self._columns:
+            raise KeyError(f"unknown guild setting {column!r}")
 
-    async def set_prefix(self, guild_id: int, prefix: str | None) -> None:
+    async def get(self, guild_id: int, column: str):
+        key = (guild_id, column)
+        if key not in self._cache:
+            await self._check(column)
+            self._cache[key] = await self.pool.fetchval(
+                f"SELECT {column} FROM guild_settings WHERE guild_id = $1", guild_id
+            )
+        return self._cache[key]
+
+    async def set(self, guild_id: int, column: str, value) -> None:
+        await self._check(column)
         await self.pool.execute(
-            "INSERT INTO guild_settings (guild_id, prefix) VALUES ($1, $2)"
-            " ON CONFLICT (guild_id) DO UPDATE SET prefix = $2, updated_at = now()",
+            f"INSERT INTO guild_settings (guild_id, {column}) VALUES ($1, $2)"
+            f" ON CONFLICT (guild_id) DO UPDATE SET {column} = $2, updated_at = now()",
             guild_id,
-            prefix,
+            value,
         )
-        self._prefix[guild_id] = prefix
+        self._cache[(guild_id, column)] = value

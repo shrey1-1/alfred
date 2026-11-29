@@ -83,16 +83,16 @@ class Core(commands.Cog):
     async def prefix(self, ctx: commands.Context, new: str | None = None):
         """Show or change this server's prefix."""
         if new is None:
-            current = await self.bot.settings.prefix(ctx.guild.id) or ctx.bot.DEFAULT_PREFIX
+            current = await self.bot.settings.get(ctx.guild.id, "prefix") or ctx.bot.DEFAULT_PREFIX
             return await ctx.send(f"Prefix here is `{current}`.")
         if not ctx.author.guild_permissions.manage_guild:
             raise commands.MissingPermissions(["manage_guild"])
         if new.lower() == "reset":
-            await self.bot.settings.set_prefix(ctx.guild.id, None)
+            await self.bot.settings.set(ctx.guild.id, "prefix", None)
             return await ctx.send(f"Prefix reset to `{ctx.bot.DEFAULT_PREFIX}`.")
         if not 1 <= len(new) <= 10 or any(c.isspace() for c in new):
             raise commands.BadArgument("A prefix is 1-10 characters with no spaces.")
-        await self.bot.settings.set_prefix(ctx.guild.id, new)
+        await self.bot.settings.set(ctx.guild.id, "prefix", new)
         await ctx.send(f"Prefix set to `{new}`.")
 
     # --- owner ----------------------------------------------------------

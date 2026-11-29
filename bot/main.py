@@ -36,7 +36,7 @@ class Alfred(commands.Bot):
     async def _prefix(self, bot, message: discord.Message) -> list[str]:
         prefix = self.DEFAULT_PREFIX
         if message.guild:
-            prefix = await self.settings.prefix(message.guild.id) or self.DEFAULT_PREFIX
+            prefix = await self.settings.get(message.guild.id, "prefix") or self.DEFAULT_PREFIX
         return commands.when_mentioned_or(prefix)(bot, message)
 
     async def setup_hook(self) -> None:
