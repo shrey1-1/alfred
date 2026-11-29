@@ -681,6 +681,38 @@ class JailMixin(MixinMeta):
 
         await ctx.approve(message)
 
+    # Alfred: point jail logs at an existing channel (slug only set it via setup).
+    @jail.command(
+        name="log",
+        brief="#jail-logs",
+        description="Set an existing channel for jail logs.",
+    )
+    @FakePerms("manage_guild")
+    async def jail_log(self, ctx: Context, channel: discord.TextChannel):
+        if not channel.permissions_for(ctx.guild.me).send_messages:
+            return await ctx.warn(f"I can't send messages in {channel.mention}.")
+        await self.bot.db.execute(
+            """
+            INSERT INTO mod.jail_config (guild_id, log_channel_id)
+            VALUES ($1, $2)
+            ON CONFLICT (guild_id) DO UPDATE SET log_channel_id = EXCLUDED.log_channel_id
+            """,
+            ctx.guild.id,
+            channel.id,
+        )
+        role_id = await self.bot.db.fetchval(
+            "SELECT role_id FROM mod.jail_config WHERE guild_id = $1", ctx.guild.id
+        )
+        jail_role = ctx.guild.get_role(role_id) if role_id else None
+        if jail_role:
+            with suppress(discord.HTTPException):
+                await channel.set_permissions(
+                    jail_role,
+                    overwrite=discord.PermissionOverwrite(view_channel=False),
+                    reason=f"Jail log channel set by {ctx.author}",
+                )
+        await ctx.approve(f"Jail actions will be logged in {channel.mention}.")
+
     @jail.command(
         name="message",
         brief="{user.mention} you have been jailed",

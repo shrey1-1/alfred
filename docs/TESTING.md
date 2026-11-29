@@ -1,0 +1,34 @@
+# Discord test checklist
+
+CI covers imports, migrations and every SQL query's tables/columns. These need a
+person on the test server. Prefix on the test server is `?`. Tick items as they pass.
+
+## Phase 1 (tested 2026-11-29, works)
+- [x] Cases, mod log, warn/kick/ban/timeout, hierarchy refusals, lockdown, jail
+- [ ] `?jail role @ExistingRole`, `?jail channel #existing`, `?jail log #existing`, then `?jail @alt` uses them
+- [ ] `?jail message {user.mention} you have been jailed` then `?jail @alt` posts it in the jail channel
+
+## Phase 2 (untested)
+Each feature: configure it, restart the bot (`sudo docker compose restart bot`), confirm it still works.
+
+- [ ] Welcome / goodbye / join DM: `?welcome`, `?goodbye`, `?joindm` (see each one's subcommands), then join/leave with the alt
+- [ ] Auto-role: `?autorole add @Role`, alt rejoins and gets it
+- [ ] Boost messages: `?boost` (needs a booster to fully test)
+- [ ] Reaction roles: `?reactionrole`; button roles: `?buttonrole`
+- [ ] Vanity roles: `?vanity`; booster roles: `?boosterrole`
+- [ ] Auto-responder: `?autoresponder add hello Hi there`, alt says "hello"
+- [ ] Auto-react: `?autoreact`
+- [ ] Custom command: `?customcommand` / `?cc`, then run it
+- [ ] Tags: `?tag create`, `?tag <name>`
+- [ ] Embed builder: `?embed`
+- [ ] Sticky message: `?stickymessage`
+- [ ] Alias: `?alias add b ban`, then `?b @alt`
+- [ ] Restrict / disable commands: `?restrictcmd`, `?disablecmd`
+- [ ] Starboard: `?starboard`, star a message
+- [ ] Suggestions: `?suggestions`, then `?suggest something`, vote with the buttons, restart, vote again
+- [ ] Giveaway: `?giveaway start 1m 1 prize`, enter with the alt, restart before it ends, winner still drawn
+- [ ] Timer (repeating message): `?timer`
+- [ ] Counters: `?counter` (member count channel name updates)
+- [ ] Bump reminder: `?bump`
+- [ ] Logging: `?logging` / `?log`, then edit/delete a message and join/leave with the alt
+- [ ] Backup: `?backup create`, `?backup list` (restore on a throwaway server only)

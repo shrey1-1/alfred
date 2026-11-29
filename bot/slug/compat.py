@@ -238,8 +238,11 @@ async def get_invoke(bot, guild_id, command):
     return None  # Alfred: no custom action messages yet
 
 
-def make_script(*_a, **_k):
-    raise RuntimeError("custom messages are not supported")
+def make_script(template: str, member, extras: dict):
+    """slug's custom message templates ({user.mention} etc.)."""
+    from bot.slug.parser.TagScript.script import Script
+
+    return Script(template, [(member, "target")], extras=extras)
 
 
 async def get_command_config(*_a, **_k):
