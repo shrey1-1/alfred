@@ -5,6 +5,7 @@ import discord
 from discord.ext import commands
 
 PER_PAGE = 15
+OVERVIEW = "overview"  # select values must be 1-100 characters
 NAMES = {  # cog class name -> what users see
     "Core": "General",
     "Moderation": "Moderation",
@@ -144,7 +145,7 @@ class HelpView(discord.ui.View):
 
 class CategoryPicker(discord.ui.Select):
     def __init__(self, bot):
-        options = [discord.SelectOption(label="Overview", value="")]
+        options = [discord.SelectOption(label="Overview", value=OVERVIEW)]
         options += [
             discord.SelectOption(label=name, value=name, description=f"{total(cmds)} commands")
             for name, _, cmds in categories(bot)
@@ -154,7 +155,7 @@ class CategoryPicker(discord.ui.Select):
     async def callback(self, interaction: discord.Interaction):
         view: HelpView = self.view
         choice = self.values[0]
-        if not choice:
+        if choice == OVERVIEW:
             return await view.show(interaction, [overview(view.bot, view.prefix)])
         cmds = next(c for n, _, c in categories(view.bot) if n == choice)
         await view.show(interaction, category_pages(choice, view.prefix, cmds))

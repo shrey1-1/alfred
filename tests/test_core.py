@@ -164,5 +164,9 @@ async def test_help_lists_every_command_within_discord_limits(monkeypatch):
                 ok(page)
     top = {c.qualified_name for c in bot.commands if not c.hidden}
     assert top <= listed, top - listed  # every top-level command appears in a category
-    assert len(h.CategoryPicker(bot).options) <= 25
+    picker = h.CategoryPicker(bot)
+    assert len(picker.options) <= 25
+    for opt in picker.options:  # Discord's limits for select options
+        assert 1 <= len(opt.value) <= 100 and 1 <= len(opt.label) <= 100
+        assert opt.description is None or len(opt.description) <= 100
     await bot.close()
