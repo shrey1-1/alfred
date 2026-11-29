@@ -103,6 +103,7 @@ class LockdownMixin(MixinMeta):
             ch
             for ch in ctx.guild.text_channels + ctx.guild.voice_channels
             if ch not in ctx.settings.lock_ignore
+            and author_manages(ctx, ch)
             and not (
                 ch.overwrites_for(ctx.settings.lock_role).send_messages is False
                 or (
@@ -327,6 +328,7 @@ class LockdownMixin(MixinMeta):
             for channel in ctx.guild.text_channels + ctx.guild.voice_channels:
                 if (
                     channel.id in ctx.settings.lock_ignore_ids
+                    or not author_manages(ctx, channel)
                     or channel.overwrites_for(ctx.settings.lock_role).send_messages is True
                     or (
                         channel.overwrites_for(ctx.settings.lock_role).send_messages is None
@@ -383,10 +385,13 @@ class LockdownMixin(MixinMeta):
         reason: str = "No reason provided",
     ) -> Message:
         channel = cast(TextChannel, channel or ctx.channel)
+        if not author_manages(ctx, channel):
+            raise UserError("You need Manage Channels in that channel.")
         if not isinstance(channel, (TextChannel, VoiceChannel)):
             return await ctx.warn(await ctx.tr("cogs.mod.hide.invalid_channel"))
 
         target = target or ctx.settings.lock_role
+        await guard_target(ctx, target)
 
         if channel.overwrites_for(target).read_messages is False:
             return await ctx.warn(
@@ -452,12 +457,14 @@ class LockdownMixin(MixinMeta):
                 return
 
         target = target or ctx.settings.lock_role
+        await guard_target(ctx, target)
         reason_str = f"{ctx.author.name} | {reason}" if reason else ctx.author.name
 
         to_hide = [
             ch
             for ch in ctx.guild.text_channels + ctx.guild.voice_channels
             if ch not in ctx.settings.lock_ignore
+            and author_manages(ctx, ch)
             and not (
                 ch.overwrites_for(target).read_messages is False
                 or (
@@ -524,10 +531,13 @@ class LockdownMixin(MixinMeta):
         reason: str = "No reason provided",
     ) -> Message:
         channel = cast(TextChannel, channel or ctx.channel)
+        if not author_manages(ctx, channel):
+            raise UserError("You need Manage Channels in that channel.")
         if not isinstance(channel, (TextChannel, VoiceChannel)):
             return await ctx.warn(await ctx.tr("cogs.mod.reveal.invalid_channel"))
 
         target = target or ctx.settings.lock_role
+        await guard_target(ctx, target)
 
         if channel.overwrites_for(target).read_messages is True:
             return await ctx.warn(
@@ -588,12 +598,14 @@ class LockdownMixin(MixinMeta):
                 return
 
         target = target or ctx.settings.lock_role
+        await guard_target(ctx, target)
         reason_str = f"{ctx.author.name} | {reason}" if reason else ctx.author.name
 
         to_reveal = [
             ch
             for ch in ctx.guild.text_channels + ctx.guild.voice_channels
             if ch not in ctx.settings.lock_ignore
+            and author_manages(ctx, ch)
             and not (
                 ch.overwrites_for(target).read_messages is True
                 or (

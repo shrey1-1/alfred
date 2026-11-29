@@ -104,6 +104,7 @@ class ChatbanMixin(MixinMeta):
     @chatban.command(name="add", help="Ban a user from chatting", brief="@wanderer")
     @manager()
     async def chatban_add(self, ctx: Context, target: discord.Member):
+        check_hierarchy(ctx, target)
         config = await self.bot.db.fetchrow(
             "SELECT role_id FROM mod.chatban_config WHERE guild_id = $1", ctx.guild.id
         )
@@ -159,6 +160,7 @@ class ChatbanMixin(MixinMeta):
     @chatban.command(name="remove", help="Remove a user from chat bans", brief="@wanderer")
     @manager()
     async def chatban_remove(self, ctx: Context, target: discord.Member):
+        check_hierarchy(ctx, target)
         config = await self.bot.db.fetchrow(
             "SELECT role_id FROM mod.chatban_config WHERE guild_id = $1", ctx.guild.id
         )

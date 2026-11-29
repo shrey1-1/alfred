@@ -306,6 +306,8 @@ class VcMixin(MixinMeta):
         channel = ctx.author.voice.channel
         failed = []
         for member in channel.members:
+            if not can_act(ctx, member):
+                continue
             try:
                 await member.edit(mute=True)
             except Exception as e:
@@ -339,6 +341,8 @@ class VcMixin(MixinMeta):
         channel = ctx.author.voice.channel
         failed = []
         for member in channel.members:
+            if not can_act(ctx, member):
+                continue
             try:
                 await member.edit(mute=False)
             except Exception as e:
@@ -426,6 +430,8 @@ class VcMixin(MixinMeta):
         channel = ctx.author.voice.channel
         failed = []
         for member in channel.members:
+            if not can_act(ctx, member):
+                continue
             try:
                 await member.edit(deafen=True)
             except Exception as e:
@@ -459,6 +465,8 @@ class VcMixin(MixinMeta):
         channel = ctx.author.voice.channel
         failed = []
         for member in channel.members:
+            if not can_act(ctx, member):
+                continue
             try:
                 await member.edit(deafen=False)
             except Exception as e:
@@ -508,9 +516,7 @@ class VcMixin(MixinMeta):
 
         try:
             channel = ctx.author.voice.channel
-            await channel.edit(
-                overwrites={ctx.guild.default_role: discord.PermissionOverwrite(view_channel=False)}
-            )
+            await channel.set_permissions(ctx.guild.default_role, view_channel=False)
             await ctx.approve(
                 await ctx.tr("cogs.mod.vc.hide.success", channel_mention=channel.mention)
             )
@@ -525,9 +531,7 @@ class VcMixin(MixinMeta):
 
         try:
             channel = ctx.author.voice.channel
-            await channel.edit(
-                overwrites={ctx.guild.default_role: discord.PermissionOverwrite(view_channel=True)}
-            )
+            await channel.set_permissions(ctx.guild.default_role, view_channel=True)
             await ctx.approve(
                 await ctx.tr("cogs.mod.vc.unhide.success", channel_mention=channel.mention)
             )
@@ -542,9 +546,7 @@ class VcMixin(MixinMeta):
 
         try:
             channel = ctx.author.voice.channel
-            await channel.edit(
-                overwrites={ctx.guild.default_role: discord.PermissionOverwrite(connect=False)}
-            )
+            await channel.set_permissions(ctx.guild.default_role, connect=False)
             await ctx.approve(
                 await ctx.tr("cogs.mod.vc.lock.success", channel_mention=channel.mention)
             )
@@ -559,9 +561,7 @@ class VcMixin(MixinMeta):
 
         try:
             channel = ctx.author.voice.channel
-            await channel.edit(
-                overwrites={ctx.guild.default_role: discord.PermissionOverwrite(connect=True)}
-            )
+            await channel.set_permissions(ctx.guild.default_role, connect=True)
             await ctx.approve(
                 await ctx.tr("cogs.mod.vc.unlock.success", channel_mention=channel.mention)
             )
@@ -594,6 +594,8 @@ class VcMixin(MixinMeta):
         channel = ctx.author.voice.channel
         failed = []
         for member in channel.members:
+            if not can_act(ctx, member):
+                continue
             try:
                 await member.edit(nick=nick)
             except Exception as e:
@@ -696,6 +698,7 @@ class VcMixin(MixinMeta):
     )
     @check_vcban_managers()
     async def vcban_add(self, ctx: Context, target: Member) -> Optional[Message]:
+        check_hierarchy(ctx, target)
         config = await self.bot.db.fetchrow(
             "SELECT role_id FROM mod.vcban_config WHERE guild_id = $1", ctx.guild.id
         )
@@ -749,6 +752,7 @@ class VcMixin(MixinMeta):
     @vcban.command(name="remove", brief="@wanderer", description="Remove a user from vc bans.")
     @check_vcban_managers()
     async def vcban_remove(self, ctx: Context, target: Member) -> Optional[Message]:
+        check_hierarchy(ctx, target)
         config = await self.bot.db.fetchrow(
             "SELECT role_id FROM mod.vcban_config WHERE guild_id = $1", ctx.guild.id
         )

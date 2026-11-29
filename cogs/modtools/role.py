@@ -724,7 +724,7 @@ class RoleMixin(MixinMeta):
         await target.edit(
             name=source.name,
             color=source.color,
-            permissions=source.permissions,
+            permissions=granted_permissions(ctx, source),
             hoist=source.hoist,
             mentionable=source.mentionable,
             reason=reason,
@@ -784,7 +784,7 @@ class RoleMixin(MixinMeta):
         target: Annotated[Role, SafeRole(check_integrated=False)],
     ) -> Message:
         reason = f"Role copy permissions by {ctx.author.name} ({ctx.author.id})"
-        await target.edit(permissions=source.permissions, reason=reason)
+        await target.edit(permissions=granted_permissions(ctx, source), reason=reason)
         return await ctx.approve(
             await ctx.tr(
                 "cogs.mod.role.copy.permissions", source=source.mention, target=target.mention

@@ -10,7 +10,7 @@ import discord
 from discord.ext import commands
 
 import cogs
-from bot import config, db, errors, squall
+from bot import config, db, errors, net, squall
 from bot.context import Context, LockSettings
 
 log = logging.getLogger("alfred")
@@ -48,7 +48,7 @@ class Alfred(commands.Bot):
             self.cfg.postgres_dsn, self.cfg.postgres_min_size, self.cfg.postgres_max_size
         )
         self.db = self.pool
-        self.session = aiohttp.ClientSession()
+        self.session = net.public_session()  # only used for user-supplied URLs
         await db.migrate(self.pool)
         self.settings = db.GuildSettings(self.pool)
         for mod in pkgutil.iter_modules(cogs.__path__, "cogs."):

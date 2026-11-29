@@ -91,3 +91,36 @@ async def test_cases():
         assert "Case #2" in cases.embed(rows[0]).title
     finally:
         await pool.close()
+
+
+async def test_user_url_fetches_block_internal_addresses():
+    import aiohttp
+
+    from bot import net
+
+    async with net.public_session() as session:
+        for url in (
+            "http://127.0.0.1:7777/healthz",  # squall
+            "http://169.254.169.254/latest/meta-data/",  # cloud metadata
+            "http://[::1]/",
+            "http://localhost:5432/",  # resolves to loopback
+        ):
+            with pytest.raises(net.BlockedAddress):
+                async with session.get(url) as r:
+                    await r.read()
+        with pytest.raises(aiohttp.ClientError):
+            await session.get("file:///etc/passwd")
+
+
+def test_role_copy_cannot_grant_more_than_author_has():
+    from cogs.modtools.compat import RoleAssignmentError, granted_permissions
+
+    author = SimpleNamespace(id=2, guild_permissions=discord.Permissions(manage_roles=True))
+    ctx = SimpleNamespace(author=author, guild=SimpleNamespace(owner_id=1))
+    weak = SimpleNamespace(permissions=discord.Permissions(manage_roles=True), mention="@weak")
+    admin = SimpleNamespace(permissions=discord.Permissions(administrator=True), mention="@admin")
+    assert granted_permissions(ctx, weak) == weak.permissions
+    with pytest.raises(RoleAssignmentError):
+        granted_permissions(ctx, admin)
+    ctx.guild.owner_id = 2  # the owner may copy anything
+    assert granted_permissions(ctx, admin) == admin.permissions

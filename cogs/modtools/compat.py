@@ -434,7 +434,7 @@ class SafeRole(SearchableRole):
     def __init__(
         self,
         *,
-        check_dangerous: bool = False,
+        check_dangerous: bool = True,  # Alfred: default on
         check_integrated: bool = True,
         check_administrator: bool = True,
         allow_default: bool = False,
@@ -1110,3 +1110,40 @@ async def is_chat_banned(bot: Slug, guild_id: int, member: Member) -> bool:
         )
         is not None
     )
+
+
+# --- Alfred: authorization guards added on top of slug's code ---------------
+# slug enforced these through its own permission system, which Alfred doesn't use.
+
+
+def can_act(ctx, member) -> bool:
+    """Whether the author may act on this member (hierarchy, owner, self, bot)."""
+    try:
+        check_hierarchy(ctx, member)
+    except UserError:
+        return False
+    return True
+
+
+def author_manages(ctx, channel) -> bool:
+    """The author can see and manage this channel themselves."""
+    p = channel.permissions_for(ctx.author)
+    return p.view_channel and p.manage_channels
+
+
+async def guard_target(ctx, target) -> None:
+    """An overwrite target must be below the author and the bot."""
+    if isinstance(target, discord.Member):
+        check_hierarchy(ctx, target)
+    elif isinstance(target, discord.Role) and not target.is_default():
+        await SafeRole(check_integrated=False).check(ctx, target)
+
+
+def granted_permissions(ctx, source) -> discord.Permissions:
+    """Copying a role's permissions must not hand out more than the author has."""
+    if (
+        ctx.author.id != ctx.guild.owner_id
+        and not source.permissions <= ctx.author.guild_permissions
+    ):
+        raise RoleAssignmentError(f"{source.mention} has permissions you don't have.")
+    return source.permissions

@@ -102,6 +102,12 @@ class StickerMixin(MixinMeta):
                     image = Image.open(BytesIO(image_data))
                     image_format = (image.format or "").upper()
                     is_animated = getattr(image, "is_animated", False)
+                    # Alfred: refuse images that would take a lot of memory to convert.
+                    if (
+                        getattr(image, "n_frames", 1) > 300
+                        or image.width * image.height > 4096 * 4096
+                    ):
+                        return await ctx.warn("That image is too large to convert.")
 
                 except (
                     UnidentifiedImageError,
