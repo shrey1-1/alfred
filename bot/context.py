@@ -12,7 +12,7 @@ import discord
 from discord.ext import commands
 
 _STRINGS: dict[str, str] = json.loads(
-    (Path(__file__).resolve().parent.parent / "locales" / "en.json").read_text()
+    (Path(__file__).resolve().parent.parent / "locales" / "en.json").read_text(encoding="utf-8")
 )
 EMOJI = {"approve": "✅", "warn": "⚠️", "error": "❌", "neutral": "ℹ️"}
 COLOR = discord.Color(0x2B2D31)

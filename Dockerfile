@@ -9,6 +9,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY bot bot
 COPY cogs cogs
 COPY migrations migrations
+COPY locales locales
 
 RUN useradd --system --uid 10001 alfred
 USER alfred
