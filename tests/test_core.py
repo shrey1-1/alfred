@@ -250,3 +250,46 @@ async def test_ticket_lookups_are_quiet_until_phase_4():
     assert await compat.get_ticket_config(None, 1) is None
     with pytest.raises(compat.UserError):
         compat.create_ticket()  # real ticket actions still say "not available yet"
+
+
+def test_every_import_in_ported_code_resolves():
+    """Imports inside functions only fail when that path runs (a paged custom
+    command imported a module that didn't exist). Resolve them all up front."""
+    import ast
+    import importlib
+    import pathlib
+
+    problems = []
+    for path in [*pathlib.Path("cogs").rglob("*.py"), *pathlib.Path("bot").rglob("*.py")]:
+        tree = ast.parse(path.read_text())
+        # Imports under `if TYPE_CHECKING:` or in try/except ImportError are guarded already.
+        guarded = {
+            id(n)
+            for node in ast.walk(tree)
+            if isinstance(node, (ast.If, ast.Try))
+            and (
+                (isinstance(node, ast.If) and "TYPE_CHECKING" in ast.unparse(node.test))
+                or (
+                    isinstance(node, ast.Try)
+                    and any("ImportError" in ast.unparse(h) for h in node.handlers)
+                )
+            )
+            for n in ast.walk(node)
+        }
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.ImportFrom) or node.level or id(node) in guarded:
+                continue
+            if not node.module or node.module.split(".")[0] not in ("bot", "cogs"):
+                continue
+            try:
+                mod = importlib.import_module(node.module)
+            except Exception as e:  # noqa: BLE001
+                problems.append(f"{path}:{node.lineno} {node.module}: {e}")
+                continue
+            for alias in node.names:
+                if alias.name != "*" and not hasattr(mod, alias.name):
+                    try:
+                        importlib.import_module(f"{node.module}.{alias.name}")
+                    except ImportError:
+                        problems.append(f"{path}:{node.lineno} {node.module}.{alias.name} missing")
+    assert not problems, "\n".join(problems)

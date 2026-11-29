@@ -22,6 +22,19 @@ class MemberEventsMixin(MixinMeta):
                 role_ids,
             )
 
+    # From slug extensions/events/guild/guild.py: another bot changing the nickname
+    # (e.g. a different moderation bot) ends the forced nickname instead of fighting it.
+    @Cog.listener("on_audit_log_entry_member_update")
+    async def forcenick_audit(self, entry: discord.AuditLogEntry) -> None:
+        if not entry.user or not entry.target or not entry.user.bot or entry.user == self.bot.user:
+            return
+        if isinstance(entry.target, discord.Member) and hasattr(entry.after, "nick"):
+            await self.bot.db.execute(
+                "DELETE FROM public.forcenick WHERE guild_id = $1 AND user_id = $2",
+                entry.guild.id,
+                entry.target.id,
+            )
+
     @Cog.listener("on_member_update")
     async def forcenick_event(self, before: Member, after: Member) -> None:
         nickname = await self.bot.db.fetchval(

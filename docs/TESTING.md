@@ -12,6 +12,7 @@ person on the test server. Prefix on the test server is `?`. Tick items as they 
 - [ ] Give the alt a role, alt leaves and rejoins, `?role restore @alt` gives it back (also after a bot restart)
 - [ ] `?nickname force @alt Bob`, alt changes nickname, it snaps back to Bob
 - [ ] `?role icon @Role <link to a .webp or .jpg>` sets the icon (needs boost level 2)
+- [ ] `?pagination create rules`, `?pagination add rules {embed}$v{title: Page 1}` (twice), `?pagination send rules #channel`: the arrows flip pages, also after a restart
 - [ ] Giveaway with an invite requirement: only works once invite tracking exists (not ported yet)
 
 ## Appeals (untested)

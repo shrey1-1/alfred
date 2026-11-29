@@ -51,6 +51,7 @@ from .modules.giveaway import GiveawayMixin
 from .modules.goodbye import GoodbyeMixin
 from .modules.joindm import JoinDMMixin
 from .modules.logging import LogMixin
+from .modules.pagination import PaginationMixin, PaginationView
 from .modules.reactionrole import ReactionRoleMixin
 from .modules.restrictcmd import RestrictCmdMixin
 from .modules.starboard import StarboardMixin
@@ -83,6 +84,7 @@ class Setup(
     GoodbyeMixin,
     JoinDMMixin,
     LogMixin,
+    PaginationMixin,
     ReactionRoleMixin,
     RestrictCmdMixin,
     StarboardMixin,
@@ -118,6 +120,7 @@ class Setup(
         await super().cog_load()  # mixins chain their own startup (starboard, counters, ...)
         self.bot.add_view(SuggestionView(self.bot))
         self.bot.add_view(GiveawayView(self.bot))
+        self.bot.add_view(PaginationView(self.bot))  # page buttons survive restarts
         self.giveaway_task = asyncio.create_task(start_giveaway_loop(self.bot))
         self._boosterrole_sweep.start()
         self._timer_loop.start()

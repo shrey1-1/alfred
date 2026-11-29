@@ -103,6 +103,14 @@ class COLORS:
 
 
 class EMOJIS:
+    class AUDIO:
+        PREVIOUS = "⏮️"
+        SKIP = "⏭️"
+
+    class PAGINATOR:
+        LEFT = "⬅️"
+        RIGHT = "➡️"
+
     class CONTEXT:
         APPROVE = "✅"
         DENY = "❌"
