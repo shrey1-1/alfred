@@ -1499,3 +1499,57 @@ for _n in (
     "TicketOpenView TicketPanelView _CloseRequestView LevelData required_xp"
 ).split():
     globals()[_n] = _NotYet(_n)
+
+
+# --- copied from slug: security helpers (arsenal.is_dangerous, member converters, filter regexes)
+from discord.ext.commands import MemberNotFound, UserConverter, UserNotFound  # noqa: E402
+
+
+def is_dangerous(role: Role) -> bool:
+    dangerous_perms = {
+        "administrator",
+        "kick_members",
+        "ban_members",
+        "manage_guild",
+        "manage_roles",
+        "manage_channels",
+        "manage_expressions",
+        "manage_webhooks",
+        "manage_nicknames",
+        "mention_everyone",
+    }
+    return any(value and permission in dangerous_perms for permission, value in role.permissions)
+
+
+class ExactUser(UserConverter):
+    async def convert(self, ctx: Context, argument: str) -> User:
+        pattern = r"<@!?\d+>$" if ctx.command.name.startswith("purge") else r"\d+$|<@!?\d+>$"
+        if re.match(pattern, argument):
+            return await super().convert(ctx, argument)
+        raise UserNotFound(argument)
+
+
+class ExactMember(MemberConverter):
+    async def convert(self, ctx: Context, argument: str) -> Member:
+        pattern = r"<@!?\d+>$" if ctx.command.name.startswith("purge") else r"\d+$|<@!?\d+>$"
+        if re.match(pattern, argument):
+            return await super().convert(ctx, argument)
+        raise MemberNotFound(argument)
+
+
+FILTER_INVITE = re.compile(
+    r"discord(?:\.gg|app\.com/invite|\.com/invite)/[a-zA-Z0-9\-]+",
+    re.IGNORECASE,
+)
+FILTER_LINK = re.compile(r"https?://[^\s]+", re.IGNORECASE)
+FILTER_SPOILER = re.compile(r"\|\|.+?\|\|", re.DOTALL)
+FILTER_EMOJI = re.compile(
+    r"<a?:[a-zA-Z0-9_]+:[0-9]+>"
+    r"|[\U0001F600-\U0001F64F]"
+    r"|[\U0001F300-\U0001F5FF]"
+    r"|[\U0001F680-\U0001F6FF]"
+    r"|[\U0001F1E0-\U0001F1FF]"
+    r"|[\U00002702-\U000027B0]"
+    r"|[\U000024C2-\U0001F251]",
+    re.UNICODE,
+)
