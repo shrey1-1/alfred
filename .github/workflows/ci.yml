@@ -29,3 +29,14 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest -q
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t alfred .
+      # Catches files the Dockerfile forgets to copy: import every module inside the image.
+      - run: >-
+          docker run --rm alfred python -c
+          "import pkgutil, importlib, cogs, bot.main;
+          [importlib.import_module(m.name) for m in pkgutil.iter_modules(cogs.__path__, 'cogs.')]"
