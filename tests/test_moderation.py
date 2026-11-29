@@ -222,7 +222,7 @@ async def test_tempjail_release_restores_roles():
         await ListenersMixin._release_tempjail(fake, record)
 
         member.remove_roles.assert_awaited_once()  # jail role taken off
-        assert set(member.add_roles.await_args.args) == {r1, r2}  # old roles back
+        assert {r.id for r in member.add_roles.await_args.args} == {901, 902}  # old roles back
         fake._announce_tempjail_release.assert_awaited_once()
         assert not await pool.fetchval("SELECT 1 FROM mod.jail_roles WHERE guild_id = $1", g)
     finally:
