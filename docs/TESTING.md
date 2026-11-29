@@ -8,6 +8,12 @@ person on the test server. Prefix on the test server is `?`. Tick items as they 
 - [ ] `?jail role @ExistingRole`, `?jail channel #existing`, `?jail log #existing`, then `?jail @alt` uses them
 - [ ] `?jail message {user.mention} you have been jailed` then `?jail @alt` posts it in the jail channel
 
+## Fixed after audit 2026-11-30 (untested)
+- [ ] Give the alt a role, alt leaves and rejoins, `?role restore @alt` gives it back (also after a bot restart)
+- [ ] `?nickname force @alt Bob`, alt changes nickname, it snaps back to Bob
+- [ ] `?role icon @Role <link to a .webp or .jpg>` sets the icon (needs boost level 2)
+- [ ] Giveaway with an invite requirement: only works once invite tracking exists (not ported yet)
+
 ## Appeals (untested)
 - [ ] `?appeals set #appeals`, then `?ban @alt test`: the alt's DM has an "Appeal this ban" button
 - [ ] Alt submits the form: the appeal appears in #appeals with Accept/Deny

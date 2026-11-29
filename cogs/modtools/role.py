@@ -142,23 +142,32 @@ class RoleMixin(MixinMeta):
             ActionableMember,
         ],
     ) -> Message:
-        key = restore_key(ctx.guild, member)
-        raw = cast(
-            Optional[List[int]],
-            await NO_REDIS.getdel(key),
+        # Alfred: saved in Postgres by members.py when they left; kept 24 hours.
+        role_ids = await self.bot.db.fetchval(
+            """DELETE FROM role_restore WHERE guild_id = $1 AND user_id = $2
+               RETURNING CASE WHEN saved_at > now() - interval '24 hours' THEN roles END""",
+            ctx.guild.id,
+            member.id,
         )
-        if not raw:
+        if not role_ids:
             return await ctx.warn(
                 await ctx.tr("cogs.mod.role.restore.no_saved", member=member.mention)
             )
-        role_ids = json.loads(raw)
+
+        async def assignable(role) -> bool:
+            try:
+                await SafeRole().check(ctx, role)  # raises for roles the author can't give
+            except commands.BadArgument:
+                return False
+            return True
+
         roles = [
             role
             for role_id in role_ids
             if (role := ctx.guild.get_role(role_id)) is not None
             and role.is_assignable()
             and role not in member.roles
-            and await SafeRole().check(ctx, role)
+            and await assignable(role)
         ]
         if not roles:
             return await ctx.warn(

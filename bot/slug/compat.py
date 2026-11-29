@@ -192,8 +192,24 @@ def url_to_mime(url: str) -> tuple[Optional[str], str]:
 
 
 async def convert_image(buffer: bytes, format: str, *_a, **_k) -> bytes:
-    # Alfred: no image toolkit installed; Discord accepts png/jpg/gif/webp as-is.
-    return buffer
+    """Convert to `format` (slug converts webp/jpg/... to png before uploading).
+    Alfred uses Pillow, so raster images work; SVG is refused."""
+
+    def run() -> bytes:
+        from PIL import Image, UnidentifiedImageError
+
+        try:
+            with Image.open(io.BytesIO(buffer)) as img:
+                img.seek(0)
+                out = io.BytesIO()
+                img.convert("RGBA").save(out, format=format.upper())
+                return out.getvalue()
+        except (UnidentifiedImageError, OSError) as e:
+            raise UserError(
+                "That file isn't an image I can convert (PNG, JPG, GIF or WebP)."
+            ) from e
+
+    return await asyncio.to_thread(run)
 
 
 async def enlarge_emoji(buffer: bytes, format: str):
@@ -1429,10 +1445,15 @@ def make_progress_bar(fraction: float, length: int = 10) -> str:
     return "█" * filled + "░" * (length - filled)
 
 
-def invite_total(data) -> int:
-    if not data:
+def invite_total(row) -> int:
+    """Copied from slug bot/utilities/invites.py. Rejoins count, fakes never do."""
+    if not row:
         return 0
-    return int(data.get("total", 0)) if isinstance(data, dict) else int(data)
+    get = row.get if hasattr(row, "get") else row.__getitem__
+    total = (
+        (get("regular") or 0) + (get("bonus") or 0) + (get("rejoins") or 0) - (get("leaves") or 0)
+    )
+    return max(0, total)
 
 
 async def apply_warn(bot, guild, target, moderator_id, reason):

@@ -14,6 +14,7 @@ from .emoji import EmojiMixin
 from .jail import JailMixin
 from .listeners import ListenersMixin
 from .lockdown import LockdownMixin
+from .members import MemberEventsMixin
 from .role import RoleMixin
 from .sticker import StickerMixin
 from .thread import ThreadMixin
@@ -27,6 +28,7 @@ class ModTools(
     JailMixin,
     ListenersMixin,
     LockdownMixin,
+    MemberEventsMixin,
     RoleMixin,
     StickerMixin,
     ThreadMixin,

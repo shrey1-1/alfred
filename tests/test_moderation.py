@@ -149,3 +149,28 @@ async def test_appeals_one_per_case_and_decided_once():
         assert await pool.fetchval(claim, appeal_id, 3, "denied") is None  # already decided
     finally:
         await pool.close()
+
+
+async def test_convert_image_turns_webp_into_png():
+    import io
+
+    from PIL import Image
+
+    from bot.slug.compat import UserError, convert_image
+
+    src = io.BytesIO()
+    Image.new("RGB", (8, 8), "red").save(src, format="WEBP")
+    png = await convert_image(src.getvalue(), "png")
+    assert png.startswith(b"\x89PNG")
+    with pytest.raises(UserError):
+        await convert_image(b"<svg/>", "png")
+
+
+def test_invite_total_matches_slug():
+    from bot.slug.compat import invite_total
+
+    assert invite_total(None) == 0
+    assert invite_total({"regular": 5, "bonus": 2, "rejoins": 1, "leaves": 3}) == 5
+    assert (
+        invite_total({"regular": 0, "bonus": 0, "rejoins": 0, "leaves": 4}) == 0
+    )  # never negative
