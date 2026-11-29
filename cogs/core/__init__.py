@@ -9,41 +9,24 @@ from discord.ext import commands
 
 from bot import squall
 
+from .help import send_help
+
 INVITE_PERMISSIONS = discord.Permissions(administrator=True)  # anti-nuke needs to act on anything
 
 
 class Core(commands.Cog):
+    """Help, bot info, invite, prefix and no-prefix settings."""
+
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
     # --- help -----------------------------------------------------------
 
     @commands.hybrid_command(name="help")
-    @app_commands.describe(command="A command to show details for")
+    @app_commands.describe(command="A command or category to show details for")
     async def help_(self, ctx: commands.Context, *, command: str | None = None):
         """List commands, or show details for one."""
-        if command:
-            cmd = self.bot.get_command(command)
-            if cmd is None or cmd.hidden:
-                return await ctx.send(f"No command called `{command}`.", ephemeral=True)
-            e = discord.Embed(
-                title=f"{ctx.clean_prefix}{cmd.qualified_name} {cmd.signature}".strip(),
-                description=cmd.help or "No description.",
-            )
-            if cmd.aliases:
-                e.add_field(name="Aliases", value=", ".join(cmd.aliases))
-            return await ctx.send(embed=e, ephemeral=True)
-
-        e = discord.Embed(
-            title="Commands",
-            description=f"Prefix here: `{ctx.clean_prefix}`. Slash commands work too.\n"
-            f"`{ctx.clean_prefix}help <command>` for details.",
-        )
-        for name, cog in sorted(self.bot.cogs.items()):
-            names = sorted(c.name for c in cog.get_commands() if not c.hidden)
-            if names:
-                e.add_field(name=name, value=" ".join(f"`{n}`" for n in names), inline=False)
-        await ctx.send(embed=e, ephemeral=True)
+        await send_help(ctx, command)
 
     # --- info -----------------------------------------------------------
 

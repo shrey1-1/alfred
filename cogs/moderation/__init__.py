@@ -35,6 +35,8 @@ async def dm(user: discord.abc.User, text: str, view: discord.ui.View | None = N
 
 
 class Moderation(commands.Cog):
+    """Bans, kicks, timeouts, warnings, cases, mod log, purge and ban appeals."""
+
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 

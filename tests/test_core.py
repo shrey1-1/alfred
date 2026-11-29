@@ -131,3 +131,38 @@ async def test_noprefix_only_for_opted_in_admins(monkeypatch):
     assert not await bot.uses_noprefix(msg(10, admin=False))  # lost Administrator
     assert not await bot.uses_noprefix(msg(11, admin=True))  # never opted in
     await bot.close()
+
+
+async def test_help_lists_every_command_within_discord_limits(monkeypatch):
+    import pkgutil
+
+    import cogs
+    from bot.main import Alfred
+    from cogs.core import help as h
+
+    monkeypatch.setenv("DISCORD_TOKEN", "t")
+    monkeypatch.setenv("POSTGRES_PASSWORD", "p")
+    bot = Alfred(config.load())
+    for mod in pkgutil.iter_modules(cogs.__path__, "cogs."):
+        await bot.load_extension(mod.name)
+
+    def ok(e):
+        assert len(e.description or "") <= 4096 and len(e.fields) <= 25 and len(e) <= 6000
+        assert all(len(f.value) <= 1024 for f in e.fields)
+
+    ok(h.overview(bot, "?"))
+    listed = set()
+    for name, _, cmds in h.categories(bot):
+        for page in h.category_pages(name, "?", cmds):
+            ok(page)
+            listed |= {
+                c.qualified_name for c in cmds if f"`?{c.qualified_name}`" in page.description
+            }
+    for cmd in bot.walk_commands():
+        if not cmd.hidden:
+            for page in h.command_pages("?", cmd):
+                ok(page)
+    top = {c.qualified_name for c in bot.commands if not c.hidden}
+    assert top <= listed, top - listed  # every top-level command appears in a category
+    assert len(h.CategoryPicker(bot).options) <= 25
+    await bot.close()

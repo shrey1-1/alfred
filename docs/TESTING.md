@@ -21,6 +21,11 @@ person on the test server. Prefix on the test server is `?`. Tick items as they 
 - [ ] A non-admin can't run `?noprefix`
 - [ ] `?emoji add many :a: :b: :c:` (emojis from another server) adds all three; also try replying to a message with `?emoji many`
 
+## Help (untested)
+- [ ] `?help`: four categories with counts; the dropdown opens each; ◀ ▶ page through Server setup
+- [ ] `?help jail` lists all jail subcommands; `?help emoji add` shows `many`; `?help moderation` opens that category
+- [ ] `/help` works the same; someone else can't click your help buttons
+
 ## Phase 2 (untested)
 Each feature: configure it, restart the bot (`sudo docker compose restart bot`), confirm it still works.
 
