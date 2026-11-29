@@ -186,7 +186,6 @@ CREATE TABLE IF NOT EXISTS tickets.open (
     closed_at           TIMESTAMPTZ
 );
 ALTER TABLE tickets.open ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();
-UPDATE tickets.open SET created_at = opened_at WHERE created_at IS NULL;
 ALTER TABLE tickets.open ALTER COLUMN created_at SET NOT NULL;
 ALTER TABLE tickets.open ADD COLUMN IF NOT EXISTS closer_id BIGINT;
 ALTER TABLE tickets.open ADD COLUMN IF NOT EXISTS deleter_id BIGINT;
@@ -196,6 +195,14 @@ ALTER TABLE tickets.open ADD COLUMN IF NOT EXISTS message_count INT DEFAULT 0;
 ALTER TABLE tickets.open ADD COLUMN IF NOT EXISTS attachment_count INT DEFAULT 0;
 ALTER TABLE tickets.open ADD COLUMN IF NOT EXISTS resolved BOOLEAN;
 ALTER TABLE tickets.open ADD COLUMN IF NOT EXISTS transcript_url TEXT;
+CREATE TABLE IF NOT EXISTS tickets.panel_configs (
+    id          SERIAL PRIMARY KEY,
+    guild_id    BIGINT NOT NULL,
+    name        TEXT NOT NULL,
+    template    TEXT,
+    items       JSONB NOT NULL DEFAULT '[]'::jsonb,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 CREATE INDEX IF NOT EXISTS tickets_open_guild_user ON tickets.open(guild_id, user_id);
 CREATE INDEX IF NOT EXISTS tickets_open_guild ON tickets.open(guild_id);
 CREATE INDEX IF NOT EXISTS tickets_topics_guild ON tickets.topics(guild_id);
@@ -667,6 +674,14 @@ CREATE TABLE IF NOT EXISTS public.starboards (
     CONSTRAINT starboards_role_mode_check CHECK ((role_mode = ANY (ARRAY['allow'::text, 'block'::text]))),
     CONSTRAINT starboards_user_mode_check CHECK ((user_mode = ANY (ARRAY['allow'::text, 'block'::text])))
 );
+CREATE TABLE IF NOT EXISTS tickets.forms (
+    id serial PRIMARY KEY,
+    guild_id bigint NOT NULL,
+    name text NOT NULL,
+    title text,
+    filtering_enabled boolean DEFAULT false NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
 CREATE TABLE IF NOT EXISTS public.extra_owners (
     guild_id BIGINT PRIMARY KEY,
     user_id  BIGINT NOT NULL
@@ -1016,7 +1031,6 @@ ALTER TABLE public.guild_donor
     ADD COLUMN IF NOT EXISTS slotted_at      TIMESTAMPTZ NOT NULL DEFAULT NOW();
 CREATE INDEX IF NOT EXISTS guild_donor_sponsor_idx
     ON public.guild_donor (sponsor_user_id);
-UPDATE public.guild_donor SET tier = 2 WHERE tier IS NULL OR tier = 0;
 
 -- from slug 2026_05_15_backups.sql
 CREATE TABLE IF NOT EXISTS backups.backups (
@@ -1044,9 +1058,6 @@ CREATE TABLE IF NOT EXISTS backups.settings (
 -- from slug 2026_05_15_backups_short_id.sql
 ALTER TABLE backups.backups
     ADD COLUMN IF NOT EXISTS short_id TEXT;
-UPDATE backups.backups
-SET short_id = substr(md5(random()::text || id::text), 1, 12)
-WHERE short_id IS NULL;
 ALTER TABLE backups.backups
     ALTER COLUMN short_id SET NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_backups_short_id
@@ -1135,7 +1146,6 @@ ALTER TABLE public.autoresponders
     ADD COLUMN IF NOT EXISTS max_uses INTEGER,
     ADD COLUMN IF NOT EXISTS uses_count INTEGER NOT NULL DEFAULT 0,
     ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
-UPDATE public.autoresponders SET match_mode = 'contains' WHERE strict = FALSE AND match_mode = 'exact';
 CREATE INDEX IF NOT EXISTS idx_autoresponders_guild_enabled ON public.autoresponders (guild_id, enabled);
 ALTER TABLE public.autoreact
     ADD COLUMN IF NOT EXISTS name TEXT,
@@ -1230,6 +1240,23 @@ CREATE INDEX IF NOT EXISTS idx_starboard_entries_board ON public.starboard_entri
 ALTER TABLE tickets.open ADD COLUMN IF NOT EXISTS transcript_url text;
 
 -- from slug 2026_05_22_tickets_phase1.sql
+ALTER TABLE tickets.panel_configs
+    ADD COLUMN IF NOT EXISTS channel_id         bigint,
+    ADD COLUMN IF NOT EXISTS message_id         bigint,
+    ADD COLUMN IF NOT EXISTS mode               text    NOT NULL DEFAULT 'button',
+    ADD COLUMN IF NOT EXISTS claims_enabled     boolean NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS delete_delay_secs  integer NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS max_open           integer,
+    ADD COLUMN IF NOT EXISTS auto_pin           boolean NOT NULL DEFAULT true,
+    ADD COLUMN IF NOT EXISTS default_category_id  bigint,
+    ADD COLUMN IF NOT EXISTS overflow_category_id bigint,
+    ADD COLUMN IF NOT EXISTS channel_name_format  text NOT NULL DEFAULT 'username',
+    ADD COLUMN IF NOT EXISTS case_padding          integer NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS dropdown_placeholder  text,
+    ADD COLUMN IF NOT EXISTS panel_message         text,
+    ADD COLUMN IF NOT EXISTS log_channel_id        bigint,
+    ADD COLUMN IF NOT EXISTS log_message           text,
+    ADD COLUMN IF NOT EXISTS auto_delete_after_close_secs integer;
 ALTER TABLE tickets.topics
     ADD COLUMN IF NOT EXISTS panel_id          integer REFERENCES tickets.panel_configs(id) ON DELETE SET NULL,
     ADD COLUMN IF NOT EXISTS disabled          boolean NOT NULL DEFAULT false,
@@ -1272,6 +1299,15 @@ ALTER TABLE tickets.topics
     ADD COLUMN IF NOT EXISTS close_reason_popup   boolean NOT NULL DEFAULT true,
     ADD COLUMN IF NOT EXISTS reopen_reason_popup  boolean NOT NULL DEFAULT true,
     ADD COLUMN IF NOT EXISTS delete_reason_popup  boolean NOT NULL DEFAULT true;
+CREATE TABLE IF NOT EXISTS tickets.forms (
+    id         serial  PRIMARY KEY,
+    guild_id   bigint  NOT NULL,
+    name       text    NOT NULL,
+    title      text,
+    filtering_enabled boolean NOT NULL DEFAULT false,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_forms_guild ON tickets.forms (guild_id);
 ALTER TABLE tickets.topics
     ADD COLUMN IF NOT EXISTS form_id integer REFERENCES tickets.forms(id) ON DELETE SET NULL;
 ALTER TABLE tickets.open ADD COLUMN IF NOT EXISTS auto_closed boolean NOT NULL DEFAULT false;
@@ -1280,6 +1316,8 @@ ALTER TABLE tickets.open ADD COLUMN IF NOT EXISTS last_inactivity_notice_at time
 -- from slug 2026_05_22_tickets_settings.sql
 ALTER TABLE tickets.topics
     ADD COLUMN IF NOT EXISTS claim_category_id bigint;
+ALTER TABLE tickets.panel_configs
+    ADD COLUMN IF NOT EXISTS topic_ids bigint[] NOT NULL DEFAULT '{}';
 
 -- from slug 2026_05_23_bind_categories.sql
 ALTER TABLE public.binds ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT '';
@@ -1360,13 +1398,14 @@ ALTER TABLE tickets.topics
 -- from slug 2026_05_28_tickets_topic_hash.sql
 ALTER TABLE tickets.topics
     ADD COLUMN IF NOT EXISTS hash TEXT;
-UPDATE tickets.topics
-   SET hash = encode(gen_random_bytes(4), 'hex')
- WHERE hash IS NULL;
 ALTER TABLE tickets.topics
     ALTER COLUMN hash SET NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_tickets_topics_hash
     ON tickets.topics (hash);
+
+-- from slug 2026_05_31_tickets_behavior.sql
+ALTER TABLE tickets.forms
+    ADD COLUMN IF NOT EXISTS enabled BOOLEAN NOT NULL DEFAULT TRUE;
 
 -- from slug 2026_06_22_welcome_default_sticker.sql
 ALTER TABLE public.welcome_settings ALTER COLUMN embed_code DROP NOT NULL;
