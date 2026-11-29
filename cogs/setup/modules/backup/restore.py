@@ -2,6 +2,8 @@
 # Copyright (c) 2026 slug. Imports adapted to Alfred.
 from __future__ import annotations
 
+from bot.net import public_session
+
 import asyncio
 import io
 import logging
@@ -404,7 +406,7 @@ async def _download(
     url: str,
 ) -> Optional[bytes]:
     try:
-        async with aiohttp.ClientSession() as session:
+        async with public_session() as session:  # Alfred: public URLs only
             async with session.get(url, timeout=aiohttp.ClientTimeout(total=20)) as resp:
                 if resp.status != 200:
                     return None

@@ -621,7 +621,9 @@ class PartialAttachment:
             if session is None:
                 import aiohttp
 
-                session = aiohttp.ClientSession()
+                from bot.net import public_session
+
+                session = public_session()
                 close_after = True
 
             try:

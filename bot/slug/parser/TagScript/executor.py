@@ -1175,7 +1175,10 @@ class ActionExecutor:
                     removed_roles.append(role)
                     msg_parts.append(f"Removed {role.mention}")
                 else:
-                    if role.permissions.administrator or not role.is_assignable():
+                    # Alfred: no dangerous permissions (admin, ban, manage roles, ...).
+                    from bot.slug.compat import SafeRole
+
+                    if SafeRole._is_dangerous(role) or not role.is_assignable():
                         continue
                     await member.add_roles(role, reason="Embed Interaction")
                     added_roles.append(role)
@@ -1257,8 +1260,10 @@ class ActionExecutor:
             inputs = {}
 
         for key, val in inputs.items():
-            script = script.replace(f"{{inputs.{key}}}", str(val))
-            script = script.replace(f"{{{key}}}", str(val))
+            # Alfred: neutralise braces so user input can't add template actions.
+            val = str(val).replace("{", chr(0x2774)).replace("}", chr(0x2775))
+            script = script.replace(f"{{inputs.{key}}}", val)
+            script = script.replace(f"{{{key}}}", val)
 
         script = ActionExecutor._replace_placeholders(script, interaction)
 

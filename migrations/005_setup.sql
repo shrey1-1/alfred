@@ -660,26 +660,26 @@ CREATE TABLE public.autoreact (
     id bigint NOT NULL DEFAULT nextval('autoreact_id_seq'::regclass),
     guild_id bigint NOT NULL,
     trigger text NOT NULL,
-    reactions ARRAY NOT NULL DEFAULT '{}'::text[]
+    reactions TEXT[] NOT NULL DEFAULT '{}'::text[]
 );
 DO $$ BEGIN ALTER TABLE public.autoreact ADD CONSTRAINT autoreact_guild_id_trigger_key UNIQUE (guild_id, trigger); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
 DO $$ BEGIN ALTER TABLE public.autoreact ADD CONSTRAINT autoreact_pkey PRIMARY KEY (id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
 CREATE TABLE public.autoreact_channels (
     guild_id bigint NOT NULL,
     channel_id bigint NOT NULL,
-    reactions ARRAY NOT NULL DEFAULT '{}'::text[]
+    reactions TEXT[] NOT NULL DEFAULT '{}'::text[]
 );
 DO $$ BEGIN ALTER TABLE public.autoreact_channels ADD CONSTRAINT autoreact_channels_pkey PRIMARY KEY (guild_id, channel_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
 CREATE TABLE public.autoreact_roles (
     guild_id bigint NOT NULL,
     role_id bigint NOT NULL,
-    reactions ARRAY NOT NULL DEFAULT '{}'::text[]
+    reactions TEXT[] NOT NULL DEFAULT '{}'::text[]
 );
 DO $$ BEGIN ALTER TABLE public.autoreact_roles ADD CONSTRAINT autoreact_roles_pkey PRIMARY KEY (guild_id, role_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
 CREATE TABLE public.autoreact_users (
     guild_id bigint NOT NULL,
     user_id bigint NOT NULL,
-    reactions ARRAY NOT NULL DEFAULT '{}'::text[]
+    reactions TEXT[] NOT NULL DEFAULT '{}'::text[]
 );
 DO $$ BEGIN ALTER TABLE public.autoreact_users ADD CONSTRAINT autoreact_users_pkey PRIMARY KEY (guild_id, user_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
 CREATE TABLE public.autoresponder_permissions (

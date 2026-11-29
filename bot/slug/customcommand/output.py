@@ -153,7 +153,9 @@ async def build_files(urls: list[str]) -> list[discord.File]:
 
     files: list[discord.File] = []
     try:
-        async with aiohttp.ClientSession() as session:
+        from bot.net import public_session  # Alfred: blocks internal addresses
+
+        async with public_session() as session:
             for url in urls[:10]:
                 if not url.startswith(("http://", "https://")):
                     continue

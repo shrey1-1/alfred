@@ -2,6 +2,8 @@
 # Copyright (c) 2026 slug. Imports adapted to Alfred.
 from __future__ import annotations
 
+from bot.net import public_session
+
 import aiohttp
 from discord.utils import as_chunks
 
@@ -378,7 +380,7 @@ class BoosterRoleMixin(BoosterRoleHelpers, MixinMeta):
             icon = icon.strip()
             if icon.startswith(("http://", "https://")):
                 try:
-                    async with aiohttp.ClientSession() as session:
+                    async with public_session() as session:  # Alfred: public URLs only
                         async with session.get(icon) as resp:
                             if resp.status != 200:
                                 return await ctx.error(
@@ -390,7 +392,7 @@ class BoosterRoleMixin(BoosterRoleHelpers, MixinMeta):
             elif re.fullmatch(r"<a?:\w+:\d+>", icon):
                 emoji_url = discord.PartialEmoji.from_str(icon).url
                 try:
-                    async with aiohttp.ClientSession() as session:
+                    async with public_session() as session:  # Alfred: public URLs only
                         async with session.get(emoji_url) as resp:
                             if resp.status != 200:
                                 return await ctx.error(

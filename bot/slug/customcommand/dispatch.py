@@ -454,13 +454,14 @@ async def dispatch_custom_command(
         destination = ctx.channel
         if output.dm_to:
             dm_member = resolve_dm_target(ctx.guild, ctx.author, output.dm_to)
-            if dm_member is None:
-                dm_member = await fetch_dm_target(bot, ctx.guild, output.dm_to)
+            # Alfred: only server members (resolve_dm_target), never arbitrary users.
             if dm_member is not None:
                 destination = dm_member
         elif output.respond_to:
             redirected = resolve_channel(ctx.guild, output.respond_to)
-            if redirected is not None:
+            perms = redirected.permissions_for(ctx.author) if redirected is not None else None
+            # Alfred: the invoker must be able to see and post in the target channel.
+            if perms is not None and perms.view_channel and perms.send_messages:
                 destination = redirected
 
         in_guild_channel = getattr(destination, "guild", None) is not None
