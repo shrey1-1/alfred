@@ -1401,7 +1401,7 @@ get_guild_tier = get_effective_tier = get_user_tier
 
 
 async def get_limit(*_a, **_k):
-    return 10**9
+    return None  # no limit: slug's callers treat None as unlimited
 
 
 async def enforce_limit(*_a, **_k):

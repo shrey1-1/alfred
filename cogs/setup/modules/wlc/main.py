@@ -179,11 +179,7 @@ class WelcomeMixin(MixinMeta):
         if not rows:
             return await ctx.neutral(await ctx.tr("config.wlc.list_empty"))
 
-        is_donator = await ctx.bot.db.fetchval(
-            "SELECT 1 FROM public.guild_donor WHERE guild_id = $1",
-            ctx.guild.id,
-        )
-        limit = 5 if is_donator else 3
+        limit = await get_limit(ctx.bot, ctx, "welcome")  # Alfred: no donor tiers, same for all
 
         deleted_label = await ctx.tr("config.wlc.deleted_label")
         lines = []
@@ -192,7 +188,9 @@ class WelcomeMixin(MixinMeta):
             ch = ctx.guild.get_channel(cid)
             lines.append(f"- {ch.mention if ch else f'`#{cid}` ({deleted_label})'}")
 
-        slots_text = await ctx.tr("config.wlc.slots_used", used=len(rows), total=limit)
+        slots_text = await ctx.tr(
+            "config.wlc.slots_used", used=len(rows), total=limit or "unlimited"
+        )
         embed = discord.Embed(
             description="\n".join(lines) + f"\n\n{slots_text}",
             color=COLORS.NEUTRAL,
