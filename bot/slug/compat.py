@@ -242,7 +242,11 @@ def make_script(template: str, member, extras: dict):
     """slug's custom message templates ({user.mention} etc.)."""
     from bot.slug.parser.TagScript.script import Script
 
-    return Script(template, [(member, "target")], extras=extras)
+    # Values such as a moderator's reason are text, never template syntax.
+    safe = {
+        k: str(v).replace("{", chr(0x2774)).replace("}", chr(0x2775)) for k, v in extras.items()
+    }
+    return Script(template, [(member, "target")], extras=safe)
 
 
 async def get_command_config(*_a, **_k):
