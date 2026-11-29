@@ -1147,3 +1147,306 @@ def granted_permissions(ctx, source) -> discord.Permissions:
     ):
         raise RoleAssignmentError(f"{source.mention} has permissions you don't have.")
     return source.permissions
+
+
+def ordinal(value: int) -> str:
+    n = int(value)
+    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
+
+
+# --- copied from slug: color converter and target resolver -----------------
+from discord import Color as DiscordColor  # noqa: E402
+from discord.ext.commands import TextChannelConverter  # noqa: E402
+
+colors = {
+    "aliceblue": "#f0f8ff",
+    "antiquewhite": "#faebd7",
+    "aqua": "#00ffff",
+    "aquamarine": "#7fffd4",
+    "azure": "#f0ffff",
+    "beige": "#f5f5dc",
+    "bisque": "#ffe4c4",
+    "black": "#000000",
+    "blanchedalmond": "#ffebcd",
+    "blue": "#0000ff",
+    "blueviolet": "#8a2be2",
+    "brown": "#a52a2a",
+    "burlywood": "#deb887",
+    "cadetblue": "#5f9ea0",
+    "chartreuse": "#7fff00",
+    "chocolate": "#d2691e",
+    "coral": "#ff7f50",
+    "cornflowerblue": "#6495ed",
+    "cornsilk": "#fff8dc",
+    "crimson": "#dc143c",
+    "cyan": "#00ffff",
+    "darkblue": "#00008b",
+    "darkcyan": "#008b8b",
+    "darkgoldenrod": "#b8860b",
+    "darkgray": "#a9a9a9",
+    "darkgrey": "#a9a9a9",
+    "darkgreen": "#006400",
+    "darkkhaki": "#bdb76b",
+    "darkmagenta": "#8b008b",
+    "darkolivegreen": "#556b2f",
+    "darkorange": "#ff8c00",
+    "darkorchid": "#9932cc",
+    "darkred": "#8b0000",
+    "darksalmon": "#e9967a",
+    "darkseagreen": "#8fbc8f",
+    "darkslateblue": "#483d8b",
+    "darkslategray": "#2f4f4f",
+    "darkslategrey": "#2f4f4f",
+    "darkturquoise": "#00ced1",
+    "darkviolet": "#9400d3",
+    "deeppink": "#ff1493",
+    "deepskyblue": "#00bfff",
+    "dimgray": "#696969",
+    "dimgrey": "#696969",
+    "dodgerblue": "#1e90ff",
+    "firebrick": "#b22222",
+    "floralwhite": "#fffaf0",
+    "forestgreen": "#228b22",
+    "fuchsia": "#ff00ff",
+    "gainsboro": "#dcdcdc",
+    "ghostwhite": "#f8f8ff",
+    "gold": "#ffd700",
+    "goldenrod": "#daa520",
+    "gray": "#808080",
+    "grey": "#808080",
+    "green": "#008000",
+    "greenyellow": "#adff2f",
+    "honeydew": "#f0fff0",
+    "hotpink": "#ff69b4",
+    "indianred": "#cd5c5c",
+    "indigo": "#4b0082",
+    "ivory": "#fffff0",
+    "khaki": "#f0e68c",
+    "lavender": "#e6e6fa",
+    "lavenderblush": "#fff0f5",
+    "lawngreen": "#7cfc00",
+    "lemonchiffon": "#fffacd",
+    "lightblue": "#add8e6",
+    "lightcoral": "#f08080",
+    "lightcyan": "#e0ffff",
+    "lightgoldenrodyellow": "#fafad2",
+    "lightgray": "#d3d3d3",
+    "lightgrey": "#d3d3d3",
+    "lightgreen": "#90ee90",
+    "lightpink": "#ffb6c1",
+    "lightsalmon": "#ffa07a",
+    "lightseagreen": "#20b2aa",
+    "lightskyblue": "#87cefa",
+    "lightslategray": "#778899",
+    "lightslategrey": "#778899",
+    "lightsteelblue": "#b0c4de",
+    "lightyellow": "#ffffe0",
+    "lime": "#00ff00",
+    "limegreen": "#32cd32",
+    "linen": "#faf0e6",
+    "magenta": "#ff00ff",
+    "maroon": "#800000",
+    "mediumaquamarine": "#66cdaa",
+    "mediumblue": "#0000cd",
+    "mediumorchid": "#ba55d3",
+    "mediumpurple": "#9370db",
+    "mediumseagreen": "#3cb371",
+    "mediumslateblue": "#7b68ee",
+    "mediumspringgreen": "#00fa9a",
+    "mediumturquoise": "#48d1cc",
+    "mediumvioletred": "#c71585",
+    "midnightblue": "#191970",
+    "mintcream": "#f5fffa",
+    "mistyrose": "#ffe4e1",
+    "moccasin": "#ffe4b5",
+    "navajowhite": "#ffdead",
+    "navy": "#000080",
+    "oldlace": "#fdf5e6",
+    "olive": "#808000",
+    "olivedrab": "#6b8e23",
+    "orange": "#ffa500",
+    "orangered": "#ff4500",
+    "orchid": "#da70d6",
+    "palegoldenrod": "#eee8aa",
+    "palegreen": "#98fb98",
+    "paleturquoise": "#afeeee",
+    "palevioletred": "#db7093",
+    "papayawhip": "#ffefd5",
+    "peachpuff": "#ffdab9",
+    "peru": "#cd853f",
+    "pink": "#ffc0cb",
+    "plum": "#dda0dd",
+    "powderblue": "#b0e0e6",
+    "purple": "#800080",
+    "red": "#ff0000",
+    "rosybrown": "#bc8f8f",
+    "royalblue": "#4169e1",
+    "saddlebrown": "#8b4513",
+    "salmon": "#fa8072",
+    "sandybrown": "#f4a460",
+    "seagreen": "#2e8b57",
+    "seashell": "#fff5ee",
+    "sienna": "#a0522d",
+    "silver": "#c0c0c0",
+    "skyblue": "#87ceeb",
+    "slateblue": "#6a5acd",
+    "slategray": "#708090",
+    "slategrey": "#708090",
+    "snow": "#fffafa",
+    "springgreen": "#00ff7f",
+    "steelblue": "#4682b4",
+    "tan": "#d2b48c",
+    "teal": "#008080",
+    "thistle": "#d8bfd8",
+    "tomato": "#ff6347",
+    "turquoise": "#40e0d0",
+    "violet": "#ee82ee",
+    "wheat": "#f5deb3",
+    "white": "#ffffff",
+    "whitesmoke": "#f5f5f5",
+    "yellow": "#ffff00",
+    "yellowgreen": "#9acd32",
+}
+
+
+def get_color(value: str):
+    if value.lower() in {"random", "rand", "r"}:
+        return DiscordColor.random()
+    if value.lower() in {"invisible", "invis"}:
+        return DiscordColor.from_str("#2B2D31")
+    if value.lower() in {"blurple", "blurp"}:
+        return DiscordColor.blurple()
+    if value.lower() in {"black", "negro"}:
+        return DiscordColor.from_str("#000001")
+
+    value = colors.get(value.lower()) or value
+    try:
+        color = DiscordColor(int(value.replace("#", ""), 16))
+    except ValueError:
+        return None
+
+    return color if color.value <= 16777215 else None
+
+
+class Color(Converter):
+    @staticmethod
+    async def convert(ctx: Context, argument: str):
+        if ctx.command.qualified_name in ("lastfm color"):
+            if argument.lower() in {"dominant", "dom"}:
+                return "dominant"
+            if argument.lower() in {
+                "remove",
+                "reset",
+                "clear",
+                "default",
+                "none",
+            }:
+                return "remove"
+
+        if argument.lower() in {"random", "rand", "r"}:
+            return DiscordColor.random()
+        if argument.lower() in {"invisible", "invis"}:
+            return DiscordColor.from_str("#2B2D31")
+
+        if color := get_color(argument):
+            return color
+        raise CommandError(f"Color **{argument}** not found")
+
+
+async def resolve_target(ctx: "Context", target_str: str):
+    for converter, kind in [
+        (MemberConverter(), "user"),
+        (RoleConverter(), "role"),
+        (TextChannelConverter(), "channel"),
+    ]:
+        try:
+            return await converter.convert(ctx, target_str), kind
+        except BadArgument:
+            continue
+    return None, None
+
+
+# --- Alfred: stand-ins for slug features that are not part of Alfred yet -----
+from bot.slug.variables import resolve_variables  # noqa: E402
+
+DISCORD_ROLE_MENTION = re.compile(r"<@&(\d+)>")
+DISCORD_USER_MENTION = re.compile(r"<@!?(\d+)>")
+FAKE_PERMISSIONS_LIST = [name for name, _ in discord.Permissions.all()]
+
+
+class CLIENT:
+    SUPPORT_URL = "https://github.com/shrey1-1/alfred"
+
+
+# Premium tiers: Alfred has no billing, so every server gets everything.
+TIER_FREE, TIER_PREMIUM = 0, 0
+TIER_NAMES = {0: "Free"}
+
+
+async def get_user_tier(*_a, **_k):
+    return TIER_PREMIUM
+
+
+get_guild_tier = get_effective_tier = get_user_tier
+
+
+async def get_limit(*_a, **_k):
+    return 10**9
+
+
+async def enforce_limit(*_a, **_k):
+    return None  # no error: within limits
+
+
+async def get_beta_premium_gate(*_a, **_k):
+    return None
+
+
+def has_perks():
+    return commands.check(lambda _ctx: True)
+
+
+def require_leveling():
+    return commands.check(lambda _ctx: True)  # leveling is Phase 5
+
+
+def comma(value) -> str:
+    return f"{int(value):,}"
+
+
+def make_progress_bar(fraction: float, length: int = 10) -> str:
+    filled = max(0, min(length, round(fraction * length)))
+    return "█" * filled + "░" * (length - filled)
+
+
+def invite_total(data) -> int:
+    if not data:
+        return 0
+    return int(data.get("total", 0)) if isinstance(data, dict) else int(data)
+
+
+async def apply_warn(bot, guild, target, moderator_id, reason):
+    """Custom-command 'warn' action, recorded as an Alfred case."""
+    case_id = await log_case(bot, guild.id, moderator_id, target.id, "warn", reason)
+    return {"case_id": case_id, "warn_count": None, "escalated": None}
+
+
+class _NotYet:
+    """Tickets (Phase 4) and leveling (Phase 5) don't exist yet."""
+
+    def __init__(self, name):
+        self.name = name
+
+    def __call__(self, *_a, **_k):
+        raise UserError(f"{self.name} isn't available yet.")
+
+
+for _n in (
+    "close_ticket create_ticket create_transcript delete_ticket get_ticket "
+    "get_ticket_config inactivity_check_loop is_ticket_channel is_ticket_support "
+    "log_ticket_member_change reopen_ticket update_ticket_priority in_ticket "
+    "ticket_support ticket_participant TicketClosedView TicketControlView "
+    "TicketOpenView TicketPanelView _CloseRequestView LevelData required_xp"
+).split():
+    globals()[_n] = _NotYet(_n)

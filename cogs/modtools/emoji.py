@@ -3,7 +3,7 @@
 # ruff: noqa: F403, F405, E501, F401, UP007, UP035, UP045, B904, B006, B008, E731, E741, F841, B007, UP006, E722
 from __future__ import annotations
 
-from .compat import *
+from bot.slug.compat import *
 
 _CUSTOM_EMOJI_RE = re.compile(r"<(a?):(\w{2,32}):(\d{17,20})>")
 

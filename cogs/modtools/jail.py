@@ -6,14 +6,14 @@ from __future__ import annotations
 import asyncpg
 from discord.ext import commands
 
-from .compat import *
-from .compat import ModConfigGate, send_dm
-from .compat import chunk_embeds as _chunk_embeds
+from bot.slug.compat import *
+from bot.slug.compat import ModConfigGate, send_dm
+from bot.slug.compat import chunk_embeds as _chunk_embeds
 
 
 def check_jail_managers():
     async def predicate(ctx: Context):
-        from .compat import FakePerms, MissingFakePermission
+        from bot.slug.compat import FakePerms, MissingFakePermission
 
         try:
             check_func = FakePerms("moderate_members")

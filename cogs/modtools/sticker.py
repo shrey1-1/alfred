@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from PIL import Image, ImageSequence, UnidentifiedImageError
 
-from .compat import *
+from bot.slug.compat import *
 
 
 class StickerMixin(MixinMeta):

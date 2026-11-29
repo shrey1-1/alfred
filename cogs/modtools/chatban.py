@@ -9,9 +9,9 @@ import asyncpg
 import discord
 from discord.ext import commands
 
-from .compat import *
-from .compat import FakePerms, MissingFakePermission
-from .compat import chunk_embeds as _chunk_embeds
+from bot.slug.compat import *
+from bot.slug.compat import FakePerms, MissingFakePermission
+from bot.slug.compat import chunk_embeds as _chunk_embeds
 
 
 def manager():
@@ -134,7 +134,7 @@ class ChatbanMixin(MixinMeta):
             self.bot, ctx.guild.id, ctx.author.id, target.id, "chatban", "No reason provided"
         )
 
-        from .compat import get_command_config, send_dm, send_response
+        from bot.slug.compat import get_command_config, send_dm, send_response
 
         cfg = await get_command_config(self.bot.db, ctx.guild.id, "chatban")
         extras = {

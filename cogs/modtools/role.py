@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from contextlib import suppress
 
-from .compat import *
+from bot.slug.compat import *
 
 
 class RoleMixin(MixinMeta):

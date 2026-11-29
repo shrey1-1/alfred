@@ -9,7 +9,7 @@ from discord.ext import commands
 
 from .channel import ChannelMixin
 from .chatban import ChatbanMixin
-from .compat import CompositeMetaClass, MixinMeta
+from bot.slug.compat import CompositeMetaClass, MixinMeta
 from .emoji import EmojiMixin
 from .jail import JailMixin
 from .listeners import ListenersMixin

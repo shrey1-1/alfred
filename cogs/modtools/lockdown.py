@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import asyncio
 
-from .compat import *
+from bot.slug.compat import *
 
 
 class LockdownMixin(MixinMeta):
