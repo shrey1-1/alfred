@@ -21,6 +21,8 @@ from bot.slug.customcommand.dispatch import dispatch_custom_command
 from .autoresponders import _handle_autoresponders
 from .giveaway_feature import GiveawayView, start_giveaway_loop
 from .listeners import (
+    AntiBotListenerMixin,
+    BotOnlyListenerMixin,
     BoostListenerMixin,
     BumpListenerMixin,
     ButtonViewsMixin,
@@ -35,12 +37,14 @@ from .listeners import (
     WelcomeListenerMixin,
 )
 from .modules.alias import AliasMixin
+from .modules.antibot import AntiBotMixin
 from .modules.autoreact import AutoreactMixin
 from .modules.autoresponder import AutoresponderMixin
 from .modules.autorole import AutoroleMixin
 from .modules.backup import BackupMixin, start_auto_backup_loop, stop_auto_backup_loop
 from .modules.boost import BoostMixin
 from .modules.boosterrole import BoosterRoleMixin
+from .modules.botonly import BotOnlyMixin
 from .modules.bump import BumpMixin
 from .modules.buttonrole import ButtonRoleMixin
 from .modules.counter import CounterMixin
@@ -68,6 +72,10 @@ log = logging.getLogger(__name__)
 
 class Setup(
     AliasMixin,
+    AntiBotMixin,
+    BotOnlyMixin,
+    AntiBotListenerMixin,
+    BotOnlyListenerMixin,
     AutoreactMixin,
     AutoresponderMixin,
     AutoroleMixin,
@@ -115,6 +123,11 @@ class Setup(
     def __init__(self, bot: commands.Bot):
         self.bot = bot
         bot._bulk_delete_cache = {}
+        # Anti-bot state and worker, as slug's Config cog sets them up.
+        self._antibot_channels: set[int] = set()
+        self._antibot_whitelist: dict[int, set[int]] = {}
+        self._antibot_loaded = False
+        self._antibot_queue: asyncio.Queue = asyncio.Queue()
 
     async def cog_load(self) -> None:
         await super().cog_load()  # mixins chain their own startup (starboard, counters, ...)
@@ -126,10 +139,12 @@ class Setup(
         self._timer_loop.start()
         self._customcommand_pagination_sweep.start()
         start_auto_backup_loop(self.bot)
+        self._antibot_task = asyncio.create_task(self._antibot_run())
 
     async def cog_unload(self) -> None:
         # Explicit: slug's mixins mix sync/async unload hooks, so a super() chain stops early.
         self.giveaway_task.cancel()
+        self._antibot_task.cancel()
         for loop in (
             self._boosterrole_sweep,
             self._timer_loop,

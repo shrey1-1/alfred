@@ -1,4 +1,6 @@
 from cogs.setup.listeners.main import ListenersMixin
+from cogs.setup.listeners.antibot import AntiBotListenerMixin
+from cogs.setup.listeners.botonly import BotOnlyListenerMixin
 from cogs.setup.listeners.logging import LogListenersMixin
 from cogs.setup.listeners.starboard import StarboardListenersMixin
 from cogs.setup.listeners.buttons import ButtonViewsMixin
@@ -12,6 +14,8 @@ from cogs.setup.listeners.tag import TagListenerMixin
 from cogs.setup.listeners.bump import BumpListenerMixin
 
 __all__ = [
+    "AntiBotListenerMixin",
+    "BotOnlyListenerMixin",
     "ListenersMixin",
     "LogListenersMixin",
     "StarboardListenersMixin",

@@ -8,6 +8,29 @@ person on the test server. Prefix on the test server is `?`. Tick items as they 
 - [ ] `?jail role @ExistingRole`, `?jail channel #existing`, `?jail log #existing`, then `?jail @alt` uses them
 - [ ] `?jail message {user.mention} you have been jailed` then `?jail @alt` posts it in the jail channel
 
+## Phase 3: Security (untested)
+Use `?help <command>` to see each group's subcommands. Anti-nuke needs Alfred's role near the
+top and **View Audit Log**. Run the nuke tests with an alt whose role is below Alfred's.
+If something fails, the file to look at is in brackets.
+
+- [ ] Anti-nuke setup: `?antinuke` (see subcommands): enable it, punishment ban, a log channel, the `channeldelete` and `ban` modules at threshold 2 [cogs/security/modules/antinuke/main.py]
+- [ ] Simulated nuke: give the alt Manage Channels, have it delete 2+ channels fast. The alt is banned, the channels are recreated, the log channel shows "AntiNuke Event" with "Punished in: …s" [cogs/security/guardian.py]
+- [ ] Time to ban with and without squall (the plan's "done when"): note "Punished in" with squall running; `sudo docker compose stop squall`, wait 20s, repeat; then `sudo docker compose start squall` [cogs/security/guardian.py, bot/slug/squall_client.py]
+- [ ] Whitelist: a whitelisted user deleting channels is NOT punished [cogs/security/cache.py]
+- [ ] Bot add: the alt (with Manage Server) adds a bot → the bot is kicked, the alt punished [guardian.py handle_botadd]
+- [ ] Panic mode: `?panicmode` locks the text channels [antinuke/main.py]
+- [ ] Anti-raid: `?antiraid`, enable mass join / account age / no avatar; join with a fresh alt [cogs/security/modules/antiraid/]
+- [ ] Filter: `?filter`, enable invites, links, caps, spam, words; a non-admin alt trips each [cogs/security/modules/filter/, modules/listeners/main.py on_message]
+- [ ] Verification: `?verification` enable + post the panel; the alt clicks verify and gets the role; still works after a restart [verification/]
+- [ ] Quarantine: `?quarantine` a member; they rejoin and are still quarantined [quarantine/, listeners/main.py _reapply_quarantine]
+- [ ] Honeypot: `?honeypot` set a channel; the alt posts there and is punished; the counter button goes up [honeypot/main.py]
+- [ ] Guardian (needs the GUARDIAN_KEY setting: `openssl rand -base64 32`): `?guardian` set a master password/2FA; giving a role Administrator is reverted until confirmed by DM [cogs/security/guardianPW.py, modules/guardian/main.py]
+- [ ] Extra owner: `?extraowner add @user`; they bypass anti-nuke and filters [extraowner/main.py]
+- [ ] Role snapshots: `?snapshot` (see subcommands) [antinuke/snapshot.py]
+- [ ] Anti-bot: `?antibot`, protect a channel; a bot posting there is deleted [cogs/setup/modules/antibot/, listeners/antibot.py]
+- [ ] Bot-only: `?botonly` a channel; a non-mod human's message there is deleted [cogs/setup/modules/botonly/, listeners/botonly.py]
+- [ ] Mod actions in the server log: with `?logging` set for "Bot Moderation Actions", a `?warn` shows up there (was silently broken) [cogs/moderation/__init__.py log()]
+
 ## Jail durations (fixed 2026-11-30, untested)
 - [ ] `?jail @alt 2m test`: reply and DM say "for 2m (released in 2 minutes)"
 - [ ] `?jail list` shows when the alt is released
