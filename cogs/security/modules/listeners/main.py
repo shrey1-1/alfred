@@ -550,7 +550,6 @@ class ListenersMixin(BaseSecurityMixin):
                     "SELECT url FROM public.filter_link_whitelist WHERE guild_id = $1",
                     message.guild.id,
                 )
-                # Alfred: compare hostnames; a substring check let "evil.com/?youtube.com" through.
                 allowed = {_host(row["url"]) for row in wl} - {""}
                 if any(not _host_allowed(_host(link), allowed) for link in links_found):
                     await self._filter_act(

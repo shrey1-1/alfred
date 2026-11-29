@@ -123,7 +123,6 @@ class Setup(
     def __init__(self, bot: commands.Bot):
         self.bot = bot
         bot._bulk_delete_cache = {}
-        # Anti-bot state and worker, as slug's Config cog sets them up.
         self._antibot_channels: set[int] = set()
         self._antibot_whitelist: dict[int, set[int]] = {}
         self._antibot_loaded = False

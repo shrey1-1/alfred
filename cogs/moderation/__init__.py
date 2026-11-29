@@ -67,7 +67,6 @@ class Moderation(commands.Cog):
                 await channel.send(embed=cases.embed(case), allowed_mentions=NONE)
             except discord.HTTPException:
                 log.warning("mod log post failed in %s", guild.id)
-        # slug's signature, which its logging listener (cogs/setup) expects.
         actor = await self._resolve(guild, moderator_id)
         target = guild.get_channel(target_id) or await self._resolve(guild, target_id)
         self.bot.dispatch("mod_action", guild, actor, target, action, reason or "", case["case_id"])

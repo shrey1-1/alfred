@@ -137,7 +137,7 @@ class RoleSnapshotMixin(MixinMeta):
                     is_whitelisted,
                     _,
                     is_admin,
-                ) = await self.guardian.an_cache.actor_check(  # Alfred: slug referenced a bot.an_cache that never existed
+                ) = await self.guardian.an_cache.actor_check(
                     guild.id,
                     actor.id,
                     role_ids,
