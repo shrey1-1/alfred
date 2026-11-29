@@ -7,24 +7,21 @@ import secrets
 from contextlib import suppress
 
 import discord
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
 from bot.slug.compat import COLORS
 
-# Alfred: slug used a fixed pool of CAPTCHA images on its own CDN, with the answers
-# in this (public) source file. Each challenge is now generated fresh.
-_CAPTCHA_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"  # no 0/o, 1/l/i look-alikes
+_CAPTCHA_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
 _CAPTCHA_MAX_FAILS = 3
-_CAPTCHA_FAIL_WINDOW = 600  # seconds
+_CAPTCHA_FAIL_WINDOW = 600
 
 
 def _make_captcha() -> tuple[str, io.BytesIO]:
-    """Random 5-character code drawn with rotation and noise. Returns (answer, png)."""
-    from PIL import Image, ImageDraw, ImageFilter, ImageFont
-
     rng = secrets.SystemRandom()
     answer = "".join(secrets.choice(_CAPTCHA_ALPHABET) for _ in range(5))
     img = Image.new("RGB", (240, 90), (rng.randint(225, 255),) * 3)
     draw = ImageDraw.Draw(img)
-    for _ in range(8):  # noise lines
+    for _ in range(8):
         draw.line(
             [(rng.randint(0, 240), rng.randint(0, 90)), (rng.randint(0, 240), rng.randint(0, 90))],
             fill=tuple(rng.randint(80, 180) for _ in range(3)),

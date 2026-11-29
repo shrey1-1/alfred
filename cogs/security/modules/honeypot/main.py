@@ -25,7 +25,9 @@ from bot.slug.compat import MixinMeta
 from bot.slug.compat import Context
 from bot.slug.compat import FakePerms
 from bot.slug.compat import log
+from bot.slug.ai_clients import MistralVisionClient
 import asyncio
+from datetime import timedelta
 import time
 
 HONEYPOT_SYSTEM_PROMPT = """You are an ultra-fast spam detection system.
@@ -225,7 +227,6 @@ class HoneypotMixin(MixinMeta):
         if len(self.honeypot_ratelimits[user_key]) > 3:
             await self._punish_spammer(message.author, config)
             return
-        from bot.slug.ai_clients import MistralVisionClient
 
         client = MistralVisionClient("mistral-small-latest")
 
@@ -249,8 +250,6 @@ class HoneypotMixin(MixinMeta):
         action = config.get("action_type", "mute")
 
         if action == "mute":
-            from datetime import timedelta
-
             try:
                 await member.timeout(timedelta(days=7), reason="Honeypot Trap")
             except:
