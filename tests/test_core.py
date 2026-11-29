@@ -170,3 +170,23 @@ async def test_help_lists_every_command_within_discord_limits(monkeypatch):
         assert 1 <= len(opt.value) <= 100 and 1 <= len(opt.label) <= 100
         assert opt.description is None or len(opt.description) <= 100
     await bot.close()
+
+
+async def test_selftest_only_runs_read_only_commands(monkeypatch):
+    import pkgutil
+
+    import cogs
+    from bot.main import Alfred
+    from cogs.core.selftest import SAFE_NAMES, safe_commands
+
+    monkeypatch.setenv("DISCORD_TOKEN", "t")
+    monkeypatch.setenv("POSTGRES_PASSWORD", "p")
+    bot = Alfred(config.load())
+    for mod in pkgutil.iter_modules(cogs.__path__, "cogs."):
+        await bot.load_extension(mod.name)
+    cmds = safe_commands(bot)
+    assert len(cmds) > 40
+    assert all(c.name in SAFE_NAMES for c in cmds)
+    names = {c.qualified_name for c in cmds}
+    assert not names & {"ban", "kick", "lockdown", "backup restore", "jail reset", "purge"}
+    await bot.close()

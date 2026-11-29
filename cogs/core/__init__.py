@@ -10,6 +10,7 @@ from discord.ext import commands
 from bot import squall
 
 from .help import send_help
+from .selftest import selftest
 
 INVITE_PERMISSIONS = discord.Permissions(administrator=True)  # anti-nuke needs to act on anything
 
@@ -106,6 +107,13 @@ class Core(commands.Cog):
         )
 
     # --- owner ----------------------------------------------------------
+
+    @commands.command(name="selftest", hidden=True)
+    @commands.is_owner()
+    @commands.guild_only()
+    async def selftest_(self, ctx: commands.Context):
+        """Run every read-only command here and report which ones crash. Use a test channel."""
+        await selftest(ctx)
 
     @commands.command(hidden=True)
     @commands.is_owner()
