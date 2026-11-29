@@ -186,6 +186,12 @@ class JailMixin(MixinMeta):
                 expires,
             )
 
+        # Alfred: say how long, so a timed jail doesn't look like a permanent one.
+        until = (
+            f" for **{duration_human}** (released {discord.utils.format_dt(expires, 'R')})"
+            if duration
+            else ""
+        )
         invoke = await get_invoke(self.bot, ctx.guild.id, "jail")
         extras = {"reason": reason, "case_id": str(case_id)}
 
@@ -197,6 +203,7 @@ class JailMixin(MixinMeta):
                 await ctx.tr(
                     "cogs.mod.jail.jailed", member=member.mention, reason=reason, case_id=case_id
                 )
+                + until
             )
 
         if config["message"]:
@@ -210,7 +217,7 @@ class JailMixin(MixinMeta):
                 except Exception:
                     pass
 
-        dm_fallback = f"You have been jailed in **{ctx.guild.name}** for **{reason}**."
+        dm_fallback = f"You have been jailed in **{ctx.guild.name}**{until}. Reason: **{reason}**."
         await send_dm(ctx, member, gate.cfg, extras, dm_fallback)
 
         if config["log_channel_id"]:
@@ -228,6 +235,12 @@ class JailMixin(MixinMeta):
                     name="Moderator", value=f"{ctx.author.mention} (`{ctx.author.id}`)", inline=True
                 )
                 embed.add_field(name="Reason", value=reason, inline=False)
+                if duration:
+                    embed.add_field(
+                        name="Duration",
+                        value=f"{duration_human}, released {discord.utils.format_dt(expires, 'R')}",
+                        inline=False,
+                    )
                 embed.set_footer(text=f"Case #{case_id}")
                 with suppress(discord.Forbidden, discord.HTTPException):
                     await log_ch.send(embed=embed)
@@ -816,14 +829,26 @@ class JailMixin(MixinMeta):
         stored = {r["user_id"] for r in rows}
         if role:
             stored |= {m.id for m in role.members}
+        # Alfred: show when temp-jailed members get out.
+        ends = {
+            r["user_id"]: r["expires_at"]
+            for r in await self.bot.db.fetch(
+                "SELECT user_id, expires_at FROM mod.tempjail WHERE guild_id = $1", ctx.guild.id
+            )
+        }
 
         lines = []
         for i, user_id in enumerate(sorted(stored), 1):
             member = ctx.guild.get_member(user_id)
+            left = (
+                f" · released {discord.utils.format_dt(ends[user_id], 'R')}"
+                if user_id in ends
+                else ""
+            )
             if member:
-                lines.append(f"`{i}.` {member.mention} (`{user_id}`)")
+                lines.append(f"`{i}.` {member.mention} (`{user_id}`){left}")
             else:
-                lines.append(f"`{i}.` `{user_id}` (left server)")
+                lines.append(f"`{i}.` `{user_id}` (left server){left}")
 
         if not lines:
             return await ctx.warn(await ctx.tr("cogs.mod.jail.list_empty"))

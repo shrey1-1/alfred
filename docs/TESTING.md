@@ -8,6 +8,12 @@ person on the test server. Prefix on the test server is `?`. Tick items as they 
 - [ ] `?jail role @ExistingRole`, `?jail channel #existing`, `?jail log #existing`, then `?jail @alt` uses them
 - [ ] `?jail message {user.mention} you have been jailed` then `?jail @alt` posts it in the jail channel
 
+## Jail durations (fixed 2026-11-30, untested)
+- [ ] `?jail @alt 2m test`: reply and DM say "for 2m (released in 2 minutes)"
+- [ ] `?jail list` shows when the alt is released
+- [ ] Within ~3 minutes: alt has its roles back, an unjail case is in the mod log, the jail log has an entry, the alt gets a DM
+- [ ] If not released: `sudo docker compose logs bot | grep -i tempjail` shows why (paste it)
+
 ## Fixed after audit 2026-11-30 (untested)
 - [ ] Give the alt a role, alt leaves and rejoins, `?role restore @alt` gives it back (also after a bot restart)
 - [ ] `?nickname force @alt Bob`, alt changes nickname, it snaps back to Bob

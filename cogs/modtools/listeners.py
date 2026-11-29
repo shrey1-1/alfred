@@ -120,6 +120,35 @@ class ListenersMixin(MixinMeta):
             guild.id,
             user_id,
         )
+        try:  # best effort: a failed notice must not re-run the release next minute
+            await self._announce_tempjail_release(guild, member, record)
+        except Exception:
+            log.exception("tempjail released but the notice failed (guild %s)", guild.id)
+
+    async def _announce_tempjail_release(self, guild, member, record) -> None:
+        """Alfred: a timed release is a moderation action too: case, jail log, DM."""
+        reason = (
+            f"Temporary jail expired (jailed by <@{record['moderator_id']}>: {record['reason']})"
+        )
+        case_id = await log_case(self.bot, guild.id, self.bot.user.id, member.id, "unjail", reason)
+        log_id = await self.bot.db.fetchval(
+            "SELECT log_channel_id FROM mod.jail_config WHERE guild_id = $1", guild.id
+        )
+        log_ch = guild.get_channel(log_id) if log_id else None
+        if log_ch:
+            embed = discord.Embed(
+                title="Member unjailed (time served)",
+                color=discord.Color.green(),
+                timestamp=discord.utils.utcnow(),
+            )
+            embed.add_field(name="Member", value=f"{member.mention} (`{member.id}`)")
+            embed.add_field(name="Reason", value=reason[:1024], inline=False)
+            if case_id:
+                embed.set_footer(text=f"Case #{case_id}")
+            with suppress(discord.HTTPException):
+                await log_ch.send(embed=embed)
+        with suppress(discord.HTTPException):
+            await member.send(f"Your jail time in **{guild.name}** is over.")
 
     @tasks.loop(minutes=1)
     async def tempjail_task(self) -> None:
@@ -133,23 +162,29 @@ class ListenersMixin(MixinMeta):
                 guild_ids,
             )
             for record in records:
+                log.info("tempjail due: user %s in guild %s", record["user_id"], record["guild_id"])
                 try:
                     await self._release_tempjail(record)
-                except Exception as exc:
-                    log.warning(
-                        "tempjail release failed for user %s in guild %s: %s",
+                except Exception:
+                    # Alfred: full traceback, and the row stays so the next minute retries.
+                    log.exception(
+                        "tempjail release failed for user %s in guild %s (will retry)",
                         record["user_id"],
                         record["guild_id"],
-                        exc,
                     )
                 else:
+                    log.info(
+                        "tempjail released: user %s in guild %s",
+                        record["user_id"],
+                        record["guild_id"],
+                    )
                     await self.bot.db.execute(
                         "DELETE FROM mod.tempjail WHERE guild_id = $1 AND user_id = $2",
                         record["guild_id"],
                         record["user_id"],
                     )
-        except Exception as exc:
-            log.warning("tempjail tick failed: %s", exc, exc_info=True)
+        except Exception:
+            log.exception("tempjail tick failed")
 
     @tasks.loop(minutes=1)
     async def tempvcmute_task(self) -> None:

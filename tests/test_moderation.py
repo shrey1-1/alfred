@@ -174,3 +174,56 @@ def test_invite_total_matches_slug():
     assert (
         invite_total({"regular": 0, "bonus": 0, "rejoins": 0, "leaves": 4}) == 0
     )  # never negative
+
+
+@pytest.mark.skipif(not DB_URL, reason="TEST_DATABASE_URL not set")
+async def test_tempjail_release_restores_roles():
+    from unittest.mock import AsyncMock
+
+    from cogs.modtools.listeners import ListenersMixin
+
+    pool = await db.connect(DB_URL, 1, 2)
+    try:
+        await db.migrate(pool)
+        g, u = 77, 500
+        for table in ("mod.tempjail", "mod.jail_roles", "mod.jail_config"):
+            await pool.execute(f"DELETE FROM {table} WHERE guild_id = $1", g)
+        await pool.execute("INSERT INTO mod.jail_config (guild_id, role_id) VALUES ($1, 900)", g)
+        await pool.execute(
+            "INSERT INTO mod.jail_roles (guild_id, user_id, roles) VALUES ($1, $2, $3)",
+            g,
+            u,
+            [901, 902],
+        )
+        past = discord.utils.utcnow() - timedelta(minutes=1)
+        await pool.execute(
+            "INSERT INTO mod.tempjail (guild_id, user_id, moderator_id, reason, expires_at)"
+            " VALUES ($1, $2, 1, 'test', $3)",
+            g, u, past,
+        )  # fmt: skip
+
+        def role(rid):
+            return SimpleNamespace(id=rid, is_assignable=lambda: True)
+
+        jail, r1, r2 = role(900), role(901), role(902)
+        member = SimpleNamespace(
+            id=u, roles=[jail], add_roles=AsyncMock(), remove_roles=AsyncMock()
+        )
+        guild = SimpleNamespace(
+            id=g,
+            get_member=lambda _id: member,
+            get_role={900: jail, 901: r1, 902: r2}.get,
+        )
+        fake = SimpleNamespace(
+            bot=SimpleNamespace(db=pool, get_guild=lambda _id: guild),
+            _announce_tempjail_release=AsyncMock(),
+        )
+        record = await pool.fetchrow("SELECT * FROM mod.tempjail WHERE guild_id = $1", g)
+        await ListenersMixin._release_tempjail(fake, record)
+
+        member.remove_roles.assert_awaited_once()  # jail role taken off
+        assert set(member.add_roles.await_args.args) == {r1, r2}  # old roles back
+        fake._announce_tempjail_release.assert_awaited_once()
+        assert not await pool.fetchval("SELECT 1 FROM mod.jail_roles WHERE guild_id = $1", g)
+    finally:
+        await pool.close()

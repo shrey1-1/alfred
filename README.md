@@ -31,6 +31,8 @@ Settings come from a `.env` file. Copy `.env.example` to `.env` and fill in your
 
 ## Running
 
+In the [Developer Portal](https://discord.com/developers/applications) → your app → **Bot**, switch on **Server Members Intent** and **Message Content Intent**. Without them Discord refuses the login (members) or prefix commands can't be read (message content).
+
 ```sh
 docker compose up -d --build   # bot, Postgres 17 and squall
 ```

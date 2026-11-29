@@ -23,6 +23,9 @@ class Alfred(commands.Bot):
     def __init__(self, cfg: config.Config):
         intents = discord.Intents.default()
         intents.message_content = True  # prefix commands; see PLAN.md for the 10k-user limit
+        # Member join/leave/update events (welcome, auto-role, role restore, jail release
+        # lookups). Needs "Server Members Intent" switched on in the Developer Portal.
+        intents.members = True
         super().__init__(
             command_prefix=self._prefix,
             intents=intents,
