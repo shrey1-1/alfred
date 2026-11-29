@@ -35,7 +35,7 @@ Each feature: configure it, restart the bot (`sudo docker compose restart bot`),
 - [ ] Reaction roles: `?reactionrole`; button roles: `?buttonrole`
 - [ ] Vanity roles: `?vanity`; booster roles: `?boosterrole`
 - [ ] Auto-responder: `?autoresponder add hello Hi there`, alt says "hello"
-- [ ] Auto-react: `?autoreact`
+- [ ] Auto-react: `?autoreact add hello 👋`, then say "hello" (fixed 2026-11-30: was failing silently)
 - [ ] Custom command: `?customcommand` / `?cc`, then run it
 - [ ] Tags: `?tag create`, `?tag <name>`
 - [ ] Embed builder: `?embed`

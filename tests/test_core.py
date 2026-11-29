@@ -190,3 +190,53 @@ async def test_selftest_only_runs_read_only_commands(monkeypatch):
     names = {c.qualified_name for c in cmds}
     assert not names & {"ban", "kick", "lockdown", "backup restore", "jail reset", "purge"}
     await bot.close()
+
+
+async def test_memstore_matches_what_slug_code_expects():
+    from bot.slug.memstore import MemoryRedis, RateLimiter
+
+    r = MemoryRedis()
+    assert await r.get("k") is None
+    assert await r.set("k", 5) and await r.get("k") == "5"
+    assert await r.set("k", 6, nx=True) is None and await r.get("k") == "5"  # nx: keep existing
+    assert await r.incr("n") == 1 and await r.incr("n") == 2 and await r.decr("n") == 1
+    assert await r.getdel("k") == "5" and await r.get("k") is None
+    await r.set("t", "x", ex=0.01)
+    import asyncio
+
+    await asyncio.sleep(0.02)
+    assert await r.get("t") is None  # expired
+
+    rl = RateLimiter()
+    assert not await rl.is_rate_limited("u", limit=2, window=60)
+    assert not await rl.is_rate_limited("u", limit=2, window=60)
+    assert await rl.is_rate_limited("u", limit=2, window=60)
+    assert not await rl.is_rate_limited("other", limit=2, window=60)
+
+
+async def test_bot_has_every_attribute_ported_code_uses(monkeypatch):
+    """slug code calling bot.<x> that Alfred lacks fails silently inside try/except
+    (that's how auto-react broke). Catch it here instead."""
+    import pathlib
+    import re
+
+    from bot.main import Alfred
+
+    monkeypatch.setenv("DISCORD_TOKEN", "t")
+    monkeypatch.setenv("POSTGRES_PASSWORD", "p")
+    bot = Alfred(config.load())
+    set_at_runtime = {
+        "settings",
+        "_bulk_delete_cache",
+        "_counter_loop_task",
+        "_log_webhook_fail_until",
+    }
+    used = {}
+    for path in [*pathlib.Path("cogs").rglob("*.py"), *pathlib.Path("bot/slug").rglob("*.py")]:
+        for name in re.findall(
+            r"\b(?:self\.bot|ctx\.bot|interaction\.client)\.([A-Za-z_]\w*)", path.read_text()
+        ):
+            used.setdefault(name, str(path))
+    missing = {k: v for k, v in used.items() if not hasattr(bot, k) and k not in set_at_runtime}
+    assert not missing, missing
+    await bot.close()

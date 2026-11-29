@@ -12,6 +12,7 @@ from discord.ext import commands
 import cogs
 from bot import config, db, errors, net, squall
 from bot.context import Context, LockSettings
+from bot.slug.memstore import MemoryRedis, RateLimiter
 
 log = logging.getLogger("alfred")
 
@@ -33,6 +34,10 @@ class Alfred(commands.Bot):
         self.cfg = cfg
         self.started_at = time.time()
         self._noprefix: dict[int, set[int]] = {}
+        # What slug-derived code expects from slug's bot (see bot/slug/memstore.py).
+        self.redis = MemoryRedis()
+        self.ratelimiter = RateLimiter()
+        self.ipc = None  # slug's dashboard link; its callers check for None
         self.pool = None
         self.db = None  # same pool; the name slug-derived cogs use
         self.session: aiohttp.ClientSession | None = None
