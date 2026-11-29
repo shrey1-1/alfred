@@ -1,0 +1,49 @@
+services:
+  bot:
+    build: .
+    env_file: .env
+    environment:
+      # Service names on the Compose network; these override .env.
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      SQUALL_URL: http://squall:7777
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      squall:
+        condition: service_started
+
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-alfred}
+      POSTGRES_USER: ${POSTGRES_USER:-alfred}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      retries: 10
+
+  squall:
+    # Vendored at the pinned commit (docs/PLAN.md). No published ports: reachable only on this network.
+    build:
+      context: vendor/squall
+      dockerfile: ../squall.Dockerfile
+    environment:
+      # Default token for requests without an Authorization header: interaction
+      # responses and webhooks, whose token is in the URL. Without it squall returns 401.
+      BOT_TOKEN: "Bot ${DISCORD_TOKEN:?set DISCORD_TOKEN in .env}"
+    restart: unless-stopped
+
+networks:
+  default:
+    driver_opts:
+      # Fixed name so a host firewall can allow it, e.g. `ufw route allow in on alfred0`.
+      com.docker.network.bridge.name: alfred0
+
+volumes:
+  pgdata:

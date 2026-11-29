@@ -20,7 +20,7 @@ Finalized 2026-11-29. Versions and hosting limits were checked on that date.
 | Python | 3.13-slim |
 | discord.py | 2.7.1 |
 | asyncpg / PostgreSQL | 0.32.0 / 17 |
-| squall | Go 1.24, built from its Dockerfile |
+| squall | Go 1.24, vendored in `vendor/squall` (the upstream repo is private) and built by `vendor/squall.Dockerfile` |
 | Lavalink / wavelink | 4.2.2 (DAVE voice support) / 3.5.2, plus the YouTube source plugin |
 | FastAPI / Caddy | 0.165 / 2.11 (Phase 9) |
 | Tooling | ruff, pytest, GitHub Actions |
@@ -35,6 +35,7 @@ cogs/        core/ moderation/ config/ security/ tickets/ leveling/ economy/ gam
 migrations/  001_core.sql ...
 dashboard/   Phase 9
 tests/
+vendor/      squall source (MIT, pinned commit)
 docker-compose.yml  Dockerfile  requirements.txt  .env.example
 .github/workflows/  ci.yml  deploy.yml
 ```

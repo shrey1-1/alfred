@@ -1,0 +1,81 @@
+import os
+
+import discord.http
+import pytest
+from discord.ext import commands
+
+from bot import config, db, errors, squall
+
+
+def test_config(monkeypatch):
+    monkeypatch.setenv("DISCORD_TOKEN", "t")
+    monkeypatch.setenv("POSTGRES_PASSWORD", "p@ss/word")
+    monkeypatch.setenv("OWNER_IDS", "1, 2,")
+    monkeypatch.setenv("ERROR_LOG_CHANNEL_ID", "")
+    monkeypatch.setenv("SQUALL_URL", "http://squall:7777/")
+    cfg = config.load()
+    assert cfg.owner_ids == {1, 2}
+    assert cfg.error_log_channel_id is None
+    assert cfg.squall_url == "http://squall:7777"
+    assert "p%40ss%2Fword@" in cfg.postgres_dsn
+
+    monkeypatch.delenv("DISCORD_TOKEN")
+    with pytest.raises(RuntimeError, match="DISCORD_TOKEN"):
+        config.load()
+
+
+async def test_squall_fallback(monkeypatch):
+    monkeypatch.setattr(discord.http.Route, "BASE", squall.DIRECT)
+
+    async def up(_):
+        return True
+
+    async def down(_):
+        return False
+
+    monkeypatch.setattr(squall, "healthy", up)
+    await squall.check("http://squall:7777")
+    assert discord.http.Route("GET", "/users/@me").url == "http://squall:7777/api/v10/users/@me"
+    assert squall.using_squall()
+
+    monkeypatch.setattr(squall, "healthy", down)
+    await squall.check("http://squall:7777")
+    assert discord.http.Route("GET", "/users/@me").url == "https://discord.com/api/v10/users/@me"
+
+
+async def test_squall_unreachable_is_unhealthy():
+    assert await squall.healthy("http://127.0.0.1:9") is False
+
+
+def test_error_messages():
+    assert errors.user_message(commands.CommandNotFound()) == ""
+    missing = errors.user_message(commands.MissingPermissions(["manage_guild"]))
+    assert "Manage Server" in missing
+    assert errors.user_message(ValueError("bug")) is None
+    wrapped = commands.CommandInvokeError(ValueError("bug"))
+    assert isinstance(errors.unwrap(wrapped), ValueError)
+
+
+DB_URL = os.environ.get("TEST_DATABASE_URL")
+
+
+@pytest.mark.skipif(not DB_URL, reason="TEST_DATABASE_URL not set")
+async def test_migrations_and_settings_survive_restart():
+    pool = await db.connect(DB_URL, 1, 2)
+    try:
+        await pool.execute("DROP TABLE IF EXISTS guild_settings, schema_migrations")
+        assert await db.migrate(pool) == ["001_core.sql"]
+        assert await db.migrate(pool) == []  # idempotent
+
+        settings = db.GuildSettings(pool)
+        assert await settings.prefix(42) is None
+        await settings.set_prefix(42, "?")
+    finally:
+        await pool.close()
+
+    # A fresh pool and cache stand in for a restart.
+    pool = await db.connect(DB_URL, 1, 2)
+    try:
+        assert await db.GuildSettings(pool).prefix(42) == "?"
+    finally:
+        await pool.close()

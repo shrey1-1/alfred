@@ -2,7 +2,7 @@
 
 An all-in-one Discord bot: moderation, server setup, anti-nuke and anti-raid, tickets, leveling, economy, games, music, and a web dashboard.
 
-> Status: planning done, Phase 0 not started. See [docs/PLAN.md](docs/PLAN.md) for the full plan.
+> Status: Phase 0 (core) done. Phase 1 next. See [docs/PLAN.md](docs/PLAN.md) for the full plan.
 
 ## Stack
 
@@ -14,7 +14,7 @@ An all-in-one Discord bot: moderation, server setup, anti-nuke and anti-raid, ti
 
 ## Roadmap
 
-- [ ] **Phase 0: Core.** Skeleton, config, database and migrations, per-server settings, permission checks, error handling, help, squall hookup, CI
+- [x] **Phase 0: Core.** Skeleton, config, database and migrations, per-server settings, permission checks, error handling, help, squall hookup, CI
 - [ ] **Phase 1: Moderation.** Ban, kick, timeout, warn, cases, purge, lockdown, jail, role and channel tools, appeals, mod log
 - [ ] **Phase 2: Server setup.** Welcome and goodbye, auto-role, reaction and button roles, logging, starboard, sticky messages, auto-responders, custom commands, tags, embeds, suggestions, giveaways, timers, counters, vanity and booster roles, backups
 - [ ] **Phase 3: Security.** Anti-nuke, anti-raid, filter, verification, anti-bot, quarantine, honeypot
@@ -27,7 +27,22 @@ An all-in-one Discord bot: moderation, server setup, anti-nuke and anti-raid, ti
 
 ## Configuration
 
-Settings come from a `.env` file. Copy `.env.example` (added in Phase 0) to `.env` and fill in your own values. `.env` is git-ignored and must never be committed.
+Settings come from a `.env` file. Copy `.env.example` to `.env` and fill in your own values. `.env` is git-ignored and must never be committed.
+
+## Running
+
+```sh
+docker compose up -d --build   # bot, Postgres 17 and squall
+```
+
+Then send `@Alfred sync` (owner only) once to register the slash commands. Use `sync here` for instant registration on one server while testing.
+
+Development checks:
+
+```sh
+python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+.venv/bin/ruff check . && .venv/bin/pytest   # set TEST_DATABASE_URL to also run the database test
+```
 
 ## Credits
 

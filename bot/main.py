@@ -1,0 +1,81 @@
+"""Entry point: python -m bot.main"""
+
+import asyncio
+import logging
+import pkgutil
+import time
+
+import discord
+from discord.ext import commands
+
+import cogs
+from bot import config, db, errors, squall
+
+log = logging.getLogger("alfred")
+
+
+class Alfred(commands.Bot):
+    DEFAULT_PREFIX = "!"
+
+    def __init__(self, cfg: config.Config):
+        intents = discord.Intents.default()
+        intents.message_content = True  # prefix commands; see PLAN.md for the 10k-user limit
+        super().__init__(
+            command_prefix=self._prefix,
+            intents=intents,
+            owner_ids=set(cfg.owner_ids) or None,
+            case_insensitive=True,
+            help_command=None,  # replaced by the hybrid /help in cogs.core
+            allowed_mentions=discord.AllowedMentions(everyone=False, roles=False),
+        )
+        self.cfg = cfg
+        self.started_at = time.time()
+        self.pool = None
+        self.settings: db.GuildSettings
+
+    async def _prefix(self, bot, message: discord.Message) -> list[str]:
+        prefix = self.DEFAULT_PREFIX
+        if message.guild:
+            prefix = await self.settings.prefix(message.guild.id) or self.DEFAULT_PREFIX
+        return commands.when_mentioned_or(prefix)(bot, message)
+
+    async def setup_hook(self) -> None:
+        self.pool = await db.connect(
+            self.cfg.postgres_dsn, self.cfg.postgres_min_size, self.cfg.postgres_max_size
+        )
+        await db.migrate(self.pool)
+        self.settings = db.GuildSettings(self.pool)
+        for mod in pkgutil.iter_modules(cogs.__path__, "cogs."):
+            if mod.ispkg:
+                await self.load_extension(mod.name)
+                log.info("loaded %s", mod.name)
+
+    async def on_ready(self) -> None:
+        via = "squall" if squall.using_squall() else "Discord directly"
+        log.info("online as %s in %d servers, REST via %s", self.user, len(self.guilds), via)
+
+    async def on_command_error(self, ctx: commands.Context, error: Exception) -> None:
+        await errors.handle(ctx, error)
+
+    async def close(self) -> None:
+        await super().close()
+        if self.pool:
+            await self.pool.close()
+
+
+async def main() -> None:
+    cfg = config.load()
+    discord.utils.setup_logging(level=getattr(logging, cfg.log_level, logging.INFO))
+    background = []  # keep a reference so the task is not garbage-collected
+    if cfg.squall_url:
+        await squall.check(cfg.squall_url)  # decide before login so login uses it
+        background.append(asyncio.create_task(squall.watch(cfg.squall_url)))
+    async with Alfred(cfg) as bot:
+        await bot.start(cfg.token)
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        pass
