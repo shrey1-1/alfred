@@ -2,49 +2,52 @@
 # Copyright (c) 2026 slug. Imports adapted to Alfred.
 from __future__ import annotations
 
-import random
+import io
+import secrets
 from contextlib import suppress
 
 import discord
 from bot.slug.compat import COLORS
 
-_CAPTCHA_POOL: dict[str, str] = {
-    "226md": "https://cdn.slug.lat/cdn/captcha/1781153523-489795.png",
-    "22d5n": "https://cdn.slug.lat/cdn/captcha/1781153523-668818.png",
-    "2356g": "https://cdn.slug.lat/cdn/captcha/1781153523-558843.png",
-    "23mdg": "https://cdn.slug.lat/cdn/captcha/1781153523-293779.png",
-    "23n88": "https://cdn.slug.lat/cdn/captcha/1781153523-802604.png",
-    "243mm": "https://cdn.slug.lat/cdn/captcha/1781153523-988630.png",
-    "244e2": "https://cdn.slug.lat/cdn/captcha/1781153523-368527.png",
-    "245y5": "https://cdn.slug.lat/cdn/captcha/1781153523-946219.png",
-    "24f6w": "https://cdn.slug.lat/cdn/captcha/1781153524-409595.png",
-    "24pew": "https://cdn.slug.lat/cdn/captcha/1781153524-133402.png",
-    "25257": "https://cdn.slug.lat/cdn/captcha/1781153524-239827.png",
-    "253dc": "https://cdn.slug.lat/cdn/captcha/1781153524-249169.png",
-    "25egp": "https://cdn.slug.lat/cdn/captcha/1781153524-579090.png",
-    "25m6p": "https://cdn.slug.lat/cdn/captcha/1781153524-423829.png",
-    "25p2m": "https://cdn.slug.lat/cdn/captcha/1781153524-993412.png",
-    "25w53": "https://cdn.slug.lat/cdn/captcha/1781153524-268297.png",
-    "264m5": "https://cdn.slug.lat/cdn/captcha/1781153524-942381.png",
-    "268g2": "https://cdn.slug.lat/cdn/captcha/1781153524-129230.png",
-    "28348": "https://cdn.slug.lat/cdn/captcha/1781153525-474650.png",
-    "28x47": "https://cdn.slug.lat/cdn/captcha/1781153525-627644.png",
-    "2b827": "https://cdn.slug.lat/cdn/captcha/1781153525-846022.png",
-    "2bg48": "https://cdn.slug.lat/cdn/captcha/1781153525-724647.png",
-    "2cegf": "https://cdn.slug.lat/cdn/captcha/1781153525-337883.png",
-    "2cg58": "https://cdn.slug.lat/cdn/captcha/1781153525-808938.png",
-    "2cgyx": "https://cdn.slug.lat/cdn/captcha/1781153525-241101.png",
-    "2en7g": "https://cdn.slug.lat/cdn/captcha/1781153525-988674.png",
-    "2enf4": "https://cdn.slug.lat/cdn/captcha/1781153525-652345.png",
-    "2fxgd": "https://cdn.slug.lat/cdn/captcha/1781153525-792365.png",
-    "2g783": "https://cdn.slug.lat/cdn/captcha/1781153525-798788.png",
-    "2g7nm": "https://cdn.slug.lat/cdn/captcha/1781153526-744319.png",
-    "2gyb6": "https://cdn.slug.lat/cdn/captcha/1781153526-373408.png",
-    "2mg87": "https://cdn.slug.lat/cdn/captcha/1781153526-673394.png",
-    "2mpnn": "https://cdn.slug.lat/cdn/captcha/1781153526-273234.png",
-    "2n73f": "https://cdn.slug.lat/cdn/captcha/1781153526-327140.png",
-    "2nbcx": "https://cdn.slug.lat/cdn/captcha/1781153526-645482.png",
-}
+# Alfred: slug used a fixed pool of CAPTCHA images on its own CDN, with the answers
+# in this (public) source file. Each challenge is now generated fresh.
+_CAPTCHA_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"  # no 0/o, 1/l/i look-alikes
+_CAPTCHA_MAX_FAILS = 3
+_CAPTCHA_FAIL_WINDOW = 600  # seconds
+
+
+def _make_captcha() -> tuple[str, io.BytesIO]:
+    """Random 5-character code drawn with rotation and noise. Returns (answer, png)."""
+    from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+    rng = secrets.SystemRandom()
+    answer = "".join(secrets.choice(_CAPTCHA_ALPHABET) for _ in range(5))
+    img = Image.new("RGB", (240, 90), (rng.randint(225, 255),) * 3)
+    draw = ImageDraw.Draw(img)
+    for _ in range(8):  # noise lines
+        draw.line(
+            [(rng.randint(0, 240), rng.randint(0, 90)), (rng.randint(0, 240), rng.randint(0, 90))],
+            fill=tuple(rng.randint(80, 180) for _ in range(3)),
+            width=2,
+        )
+    font = ImageFont.load_default(size=44)
+    for i, ch in enumerate(answer):
+        tile = Image.new("RGBA", (50, 70), (0, 0, 0, 0))
+        ImageDraw.Draw(tile).text(
+            (8, 6), ch, font=font, fill=tuple(rng.randint(0, 90) for _ in range(3))
+        )
+        tile = tile.rotate(rng.uniform(-30, 30), resample=Image.BICUBIC, expand=False)
+        img.paste(tile, (12 + i * 44, rng.randint(2, 18)), tile)
+    for _ in range(300):  # noise dots
+        draw.point(
+            (rng.randint(0, 239), rng.randint(0, 89)),
+            fill=tuple(rng.randint(0, 255) for _ in range(3)),
+        )
+    buf = io.BytesIO()
+    img.filter(ImageFilter.SMOOTH).save(buf, format="PNG")
+    buf.seek(0)
+    return answer, buf
+
 
 _active_captchas: dict[int, str] = {}
 
@@ -75,6 +78,10 @@ class CaptchaModal(discord.ui.Modal, title="CAPTCHA Verification"):
         _active_captchas.pop(interaction.user.id, None)
 
         if self.answer.value.strip().lower() != self.expected.lower():
+            fails_key = f"captcha:fails:{self.guild.id}:{interaction.user.id}"
+            redis = interaction.client.redis
+            await redis.incr(fails_key)
+            await redis.expire(fails_key, _CAPTCHA_FAIL_WINDOW, nx=True)
             embed = discord.Embed(
                 description="Incorrect code. Click **Verify** again to get a new image.",
                 color=COLORS.WARN,
@@ -193,7 +200,14 @@ class VerifyButton(discord.ui.View):
                         await log_ch.send(embed=log_embed)
 
         elif mode == "captcha":
-            answer, url = random.choice(list(_CAPTCHA_POOL.items()))
+            fails = int(
+                await interaction.client.redis.get(f"captcha:fails:{guild.id}:{member.id}") or 0
+            )
+            if fails >= _CAPTCHA_MAX_FAILS:
+                return await interaction.response.send_message(
+                    "Too many wrong answers. Try again in a few minutes.", ephemeral=True
+                )
+            answer, image = _make_captcha()
             _active_captchas[member.id] = answer
 
             cfg_dict = dict(cfg) if cfg else {}
@@ -204,12 +218,13 @@ class VerifyButton(discord.ui.View):
                 ),
                 color=COLORS.NEUTRAL,
             )
-            embed.set_image(url=url)
+            embed.set_image(url="attachment://captcha.png")
 
             submit_view = _CaptchaSubmitView(answer=answer, cfg=cfg_dict, guild=guild)
             await interaction.response.send_message(
                 embed=embed,
                 view=submit_view,
+                file=discord.File(image, filename="captcha.png"),
                 ephemeral=True,
             )
 

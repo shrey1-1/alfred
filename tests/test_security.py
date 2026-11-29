@@ -95,3 +95,28 @@ def test_guardian_crypto_round_trip(monkeypatch):
     monkeypatch.setenv("GUARDIAN_KEY", "short")
     with pytest.raises(RuntimeError):
         gc.encrypt_totp(secret)
+
+
+def test_captcha_is_random_and_rendered():
+    from PIL import Image
+
+    from cogs.security.modules.verification.views import _CAPTCHA_ALPHABET, _make_captcha
+
+    answers = set()
+    for _ in range(20):
+        answer, png = _make_captcha()
+        assert len(answer) == 5 and set(answer) <= set(_CAPTCHA_ALPHABET)
+        assert Image.open(png).size == (240, 90)
+        answers.add(answer)
+    assert len(answers) > 15  # fresh code each time, no fixed pool
+
+
+def test_link_allowlist_matches_hostnames_not_substrings():
+    from cogs.security.modules.listeners.main import _host, _host_allowed
+
+    allowed = {_host("youtube.com"), _host("https://tenor.com/view/x")}
+    assert _host_allowed(_host("https://youtube.com/watch?v=1"), allowed)
+    assert _host_allowed(_host("https://www.youtube.com/x"), allowed)  # subdomain
+    assert not _host_allowed(_host("https://evil.com/?youtube.com"), allowed)
+    assert not _host_allowed(_host("https://youtube.com.evil.net/"), allowed)
+    assert not _host_allowed(_host("https://notyoutube.com/"), allowed)

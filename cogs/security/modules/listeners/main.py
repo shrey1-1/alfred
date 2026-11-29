@@ -66,6 +66,23 @@ def _obfuscation_pattern(
     return pattern
 
 
+def _host(url: str) -> str:
+    """Hostname of a link or an allowlist entry ("youtube.com", "https://youtube.com/x")."""
+    from urllib.parse import urlsplit
+
+    url = url.strip().lower()
+    if "://" not in url:
+        url = "http://" + url
+    try:
+        return (urlsplit(url).hostname or "").rstrip(".")
+    except ValueError:
+        return ""
+
+
+def _host_allowed(host: str, allowed: set[str]) -> bool:
+    return bool(host) and any(host == a or host.endswith("." + a) for a in allowed)
+
+
 class ListenersMixin(BaseSecurityMixin):
     @Cog.listener()
     async def on_audit_log_entry_create(
@@ -533,8 +550,9 @@ class ListenersMixin(BaseSecurityMixin):
                     "SELECT url FROM public.filter_link_whitelist WHERE guild_id = $1",
                     message.guild.id,
                 )
-                allowed = {row["url"].lower() for row in wl}
-                if any(not any(a in link.lower() for a in allowed) for link in links_found):
+                # Alfred: compare hostnames; a substring check let "evil.com/?youtube.com" through.
+                allowed = {_host(row["url"]) for row in wl} - {""}
+                if any(not _host_allowed(_host(link), allowed) for link in links_found):
                     await self._filter_act(
                         message, "links", "Message contained a non-whitelisted link.", state.configs
                     )
