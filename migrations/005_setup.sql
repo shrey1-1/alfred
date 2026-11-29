@@ -650,13 +650,13 @@ CREATE INDEX IF NOT EXISTS idx_streak_members_leaderboard
     );
 
 -- from slug 2026_05_01_full_dump.sql
-CREATE TABLE public.aliases (
+CREATE TABLE IF NOT EXISTS public.aliases (
     guild_id bigint NOT NULL,
     alias text NOT NULL,
     command text NOT NULL
 );
 DO $$ BEGIN ALTER TABLE public.aliases ADD CONSTRAINT aliases_pkey PRIMARY KEY (guild_id, alias); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
-CREATE TABLE public.autoreact (
+CREATE TABLE IF NOT EXISTS public.autoreact (
     id bigint NOT NULL DEFAULT nextval('autoreact_id_seq'::regclass),
     guild_id bigint NOT NULL,
     trigger text NOT NULL,
@@ -664,25 +664,25 @@ CREATE TABLE public.autoreact (
 );
 DO $$ BEGIN ALTER TABLE public.autoreact ADD CONSTRAINT autoreact_guild_id_trigger_key UNIQUE (guild_id, trigger); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
 DO $$ BEGIN ALTER TABLE public.autoreact ADD CONSTRAINT autoreact_pkey PRIMARY KEY (id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
-CREATE TABLE public.autoreact_channels (
+CREATE TABLE IF NOT EXISTS public.autoreact_channels (
     guild_id bigint NOT NULL,
     channel_id bigint NOT NULL,
     reactions TEXT[] NOT NULL DEFAULT '{}'::text[]
 );
 DO $$ BEGIN ALTER TABLE public.autoreact_channels ADD CONSTRAINT autoreact_channels_pkey PRIMARY KEY (guild_id, channel_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
-CREATE TABLE public.autoreact_roles (
+CREATE TABLE IF NOT EXISTS public.autoreact_roles (
     guild_id bigint NOT NULL,
     role_id bigint NOT NULL,
     reactions TEXT[] NOT NULL DEFAULT '{}'::text[]
 );
 DO $$ BEGIN ALTER TABLE public.autoreact_roles ADD CONSTRAINT autoreact_roles_pkey PRIMARY KEY (guild_id, role_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
-CREATE TABLE public.autoreact_users (
+CREATE TABLE IF NOT EXISTS public.autoreact_users (
     guild_id bigint NOT NULL,
     user_id bigint NOT NULL,
     reactions TEXT[] NOT NULL DEFAULT '{}'::text[]
 );
 DO $$ BEGIN ALTER TABLE public.autoreact_users ADD CONSTRAINT autoreact_users_pkey PRIMARY KEY (guild_id, user_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
-CREATE TABLE public.autoresponder_permissions (
+CREATE TABLE IF NOT EXISTS public.autoresponder_permissions (
     id bigint NOT NULL DEFAULT nextval('autoresponder_permissions_id_seq'::regclass),
     guild_id bigint NOT NULL,
     trigger text NOT NULL,
@@ -694,7 +694,7 @@ DO $$ BEGIN ALTER TABLE public.autoresponder_permissions ADD CONSTRAINT autoresp
 DO $$ BEGIN ALTER TABLE public.autoresponder_permissions ADD CONSTRAINT autoresponder_permissions_permission_type_check CHECK ((permission_type = ANY (ARRAY['allow'::text, 'deny'::text]))); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
 DO $$ BEGIN ALTER TABLE public.autoresponder_permissions ADD CONSTRAINT autoresponder_permissions_pkey PRIMARY KEY (id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
 DO $$ BEGIN ALTER TABLE public.autoresponder_permissions ADD CONSTRAINT autoresponder_permissions_target_type_check CHECK ((target_type = ANY (ARRAY['user'::text, 'channel'::text, 'role'::text]))); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
-CREATE TABLE public.autoresponders (
+CREATE TABLE IF NOT EXISTS public.autoresponders (
     id bigint NOT NULL DEFAULT nextval('autoresponders_id_seq'::regclass),
     guild_id bigint NOT NULL,
     trigger text NOT NULL,
@@ -706,32 +706,32 @@ CREATE TABLE public.autoresponders (
 );
 DO $$ BEGIN ALTER TABLE public.autoresponders ADD CONSTRAINT autoresponders_guild_id_trigger_key UNIQUE (guild_id, trigger); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
 DO $$ BEGIN ALTER TABLE public.autoresponders ADD CONSTRAINT autoresponders_pkey PRIMARY KEY (id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
-CREATE TABLE public.autorole (
+CREATE TABLE IF NOT EXISTS public.autorole (
     guild_id bigint NOT NULL,
     role_id bigint NOT NULL,
     type text NOT NULL
 );
 DO $$ BEGIN ALTER TABLE public.autorole ADD CONSTRAINT autorole_pkey PRIMARY KEY (guild_id, role_id, type); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
 DO $$ BEGIN ALTER TABLE public.autorole ADD CONSTRAINT autorole_type_check CHECK ((type = ANY (ARRAY['all'::text, 'bots'::text, 'humans'::text]))); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
-CREATE TABLE public.bind_managers (
+CREATE TABLE IF NOT EXISTS public.bind_managers (
     guild_id bigint NOT NULL,
     role_id bigint NOT NULL
 );
 DO $$ BEGIN ALTER TABLE public.bind_managers ADD CONSTRAINT bind_managers_pkey PRIMARY KEY (guild_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
-CREATE TABLE public.binds (
+CREATE TABLE IF NOT EXISTS public.binds (
     guild_id bigint NOT NULL,
     category text NOT NULL DEFAULT '',
     name text NOT NULL,
     role_id bigint NOT NULL
 );
 DO $$ BEGIN ALTER TABLE public.binds ADD CONSTRAINT binds_pkey PRIMARY KEY (guild_id, category, name); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
-CREATE TABLE public.bind_category_managers (
+CREATE TABLE IF NOT EXISTS public.bind_category_managers (
     guild_id bigint NOT NULL,
     category text NOT NULL,
     role_id bigint NOT NULL
 );
 DO $$ BEGIN ALTER TABLE public.bind_category_managers ADD CONSTRAINT bind_category_managers_pkey PRIMARY KEY (guild_id, category); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
-CREATE TABLE public.boost_settings (
+CREATE TABLE IF NOT EXISTS public.boost_settings (
     guild_id bigint NOT NULL,
     channel_id bigint,
     embed_code text,
@@ -739,7 +739,7 @@ CREATE TABLE public.boost_settings (
     updated_at timestamp with time zone DEFAULT now()
 );
 DO $$ BEGIN ALTER TABLE public.boost_settings ADD CONSTRAINT boost_settings_pkey PRIMARY KEY (guild_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
-CREATE TABLE public.bump_settings (
+CREATE TABLE IF NOT EXISTS public.bump_settings (
     guild_id bigint NOT NULL,
     channel_id bigint,
     embed_code text,
@@ -748,7 +748,7 @@ CREATE TABLE public.bump_settings (
     updated_at timestamp with time zone DEFAULT now()
 );
 DO $$ BEGIN ALTER TABLE public.bump_settings ADD CONSTRAINT bump_settings_pkey PRIMARY KEY (guild_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
-CREATE TABLE public.button_messages (
+CREATE TABLE IF NOT EXISTS public.button_messages (
     id integer NOT NULL DEFAULT nextval('button_messages_id_seq'::regclass),
     guild_id bigint NOT NULL,
     channel_id bigint NOT NULL,
@@ -761,7 +761,7 @@ CREATE TABLE public.button_messages (
 );
 DO $$ BEGIN ALTER TABLE public.button_messages ADD CONSTRAINT button_messages_code_key UNIQUE (code); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
 DO $$ BEGIN ALTER TABLE public.button_messages ADD CONSTRAINT button_messages_pkey PRIMARY KEY (id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
-CREATE TABLE public.button_roles (
+CREATE TABLE IF NOT EXISTS public.button_roles (
     id integer NOT NULL DEFAULT nextval('button_roles_id_seq'::regclass),
     guild_id bigint NOT NULL,
     channel_id bigint NOT NULL,
@@ -774,7 +774,7 @@ CREATE TABLE public.button_roles (
 );
 DO $$ BEGIN ALTER TABLE public.button_roles ADD CONSTRAINT button_roles_code_key UNIQUE (code); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
 DO $$ BEGIN ALTER TABLE public.button_roles ADD CONSTRAINT button_roles_pkey PRIMARY KEY (id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
-CREATE TABLE public.counters (
+CREATE TABLE IF NOT EXISTS public.counters (
     guild_id bigint NOT NULL,
     channel_id bigint NOT NULL,
     counter_type text NOT NULL,
@@ -782,17 +782,17 @@ CREATE TABLE public.counters (
     updated_at timestamp with time zone DEFAULT now()
 );
 DO $$ BEGIN ALTER TABLE public.counters ADD CONSTRAINT counters_pkey PRIMARY KEY (guild_id, channel_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
-CREATE TABLE public.disabled_modules (
+CREATE TABLE IF NOT EXISTS public.disabled_modules (
     guild_id bigint NOT NULL,
     module_name text NOT NULL
 );
 DO $$ BEGIN ALTER TABLE public.disabled_modules ADD CONSTRAINT disabled_modules_pkey PRIMARY KEY (guild_id, module_name); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
-CREATE TABLE public.giveaway_entrants (
+CREATE TABLE IF NOT EXISTS public.giveaway_entrants (
     message_id bigint NOT NULL,
     user_id bigint NOT NULL
 );
 DO $$ BEGIN ALTER TABLE public.giveaway_entrants ADD CONSTRAINT giveaway_entrants_pkey PRIMARY KEY (message_id, user_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
-CREATE TABLE public.giveaways (
+CREATE TABLE IF NOT EXISTS public.giveaways (
     message_id bigint NOT NULL,
     channel_id bigint NOT NULL,
     guild_id bigint NOT NULL,
@@ -812,7 +812,7 @@ CREATE TABLE public.giveaways (
     dm_winners boolean NOT NULL DEFAULT false
 );
 DO $$ BEGIN ALTER TABLE public.giveaways ADD CONSTRAINT giveaways_pkey PRIMARY KEY (message_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
-CREATE TABLE public.goodbye_settings (
+CREATE TABLE IF NOT EXISTS public.goodbye_settings (
     guild_id bigint NOT NULL,
     channel_id bigint,
     embed_code text,
@@ -820,14 +820,14 @@ CREATE TABLE public.goodbye_settings (
     updated_at timestamp with time zone DEFAULT now()
 );
 DO $$ BEGIN ALTER TABLE public.goodbye_settings ADD CONSTRAINT goodbye_settings_pkey PRIMARY KEY (guild_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
-CREATE TABLE public.guild_donor (
+CREATE TABLE IF NOT EXISTS public.guild_donor (
     guild_id bigint NOT NULL,
     ts double precision,
     status text,
     created_at timestamp with time zone DEFAULT now()
 );
 DO $$ BEGIN ALTER TABLE public.guild_donor ADD CONSTRAINT guild_donor_pkey PRIMARY KEY (guild_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
-CREATE TABLE public.invite_data (
+CREATE TABLE IF NOT EXISTS public.invite_data (
     guild_id bigint NOT NULL,
     user_id bigint NOT NULL,
     regular integer NOT NULL DEFAULT 0,
@@ -837,37 +837,37 @@ CREATE TABLE public.invite_data (
     rejoins integer NOT NULL DEFAULT 0
 );
 DO $$ BEGIN ALTER TABLE public.invite_data ADD CONSTRAINT invite_data_pkey PRIMARY KEY (guild_id, user_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
-CREATE TABLE public.joindm_settings (
+CREATE TABLE IF NOT EXISTS public.joindm_settings (
     guild_id bigint NOT NULL,
     embed_code text,
     is_enabled boolean DEFAULT false,
     updated_at timestamp with time zone DEFAULT now()
 );
 DO $$ BEGIN ALTER TABLE public.joindm_settings ADD CONSTRAINT joindm_settings_pkey PRIMARY KEY (guild_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
-CREATE TABLE public.logging (
+CREATE TABLE IF NOT EXISTS public.logging (
     guild_id bigint NOT NULL,
     event text NOT NULL,
     channel_id bigint NOT NULL
 );
 DO $$ BEGIN ALTER TABLE public.logging ADD CONSTRAINT logging_pkey PRIMARY KEY (guild_id, event); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
-CREATE TABLE public.logging_ignore (
+CREATE TABLE IF NOT EXISTS public.logging_ignore (
     guild_id bigint NOT NULL,
     target_id bigint NOT NULL
 );
 DO $$ BEGIN ALTER TABLE public.logging_ignore ADD CONSTRAINT logging_ignore_pkey PRIMARY KEY (guild_id, target_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
-CREATE TABLE public.pagination (
+CREATE TABLE IF NOT EXISTS public.pagination (
     guild_id bigint NOT NULL,
     name text NOT NULL
 );
 DO $$ BEGIN ALTER TABLE public.pagination ADD CONSTRAINT pagination_pkey PRIMARY KEY (guild_id, name); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
-CREATE TABLE public.pagination_messages (
+CREATE TABLE IF NOT EXISTS public.pagination_messages (
     message_id bigint NOT NULL,
     guild_id bigint NOT NULL,
     name text NOT NULL,
     current_page integer NOT NULL DEFAULT 1
 );
 DO $$ BEGIN ALTER TABLE public.pagination_messages ADD CONSTRAINT pagination_messages_pkey PRIMARY KEY (message_id); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
-CREATE TABLE public.pagination_pages (
+CREATE TABLE IF NOT EXISTS public.pagination_pages (
     guild_id bigint NOT NULL,
     name text NOT NULL,
     page_number integer NOT NULL,
@@ -875,7 +875,7 @@ CREATE TABLE public.pagination_pages (
 );
 DO $$ BEGIN ALTER TABLE public.pagination_pages ADD CONSTRAINT pagination_pages_guild_id_name_fkey FOREIGN KEY (guild_id, name) REFERENCES pagination(guild_id, name) ON DELETE CASCADE; EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
 DO $$ BEGIN ALTER TABLE public.pagination_pages ADD CONSTRAINT pagination_pages_pkey PRIMARY KEY (guild_id, name, page_number); EXCEPTION WHEN duplicate_object OR duplicate_table OR invalid_table_definition THEN NULL; END $$;
-CREATE TABLE public.reaction_roles (
+CREATE TABLE IF NOT EXISTS public.reaction_roles (
     guild_id bigint NOT NULL,
     channel_id bigint NOT NULL,
     message_id bigint NOT NULL,
