@@ -163,6 +163,7 @@ class Moderation(commands.Cog):
         self, ctx: commands.Context, member: discord.Member, *, reason: str | None = None
     ):
         """End a member's timeout."""
+        check_hierarchy(ctx, member)
         if not member.is_timed_out():
             raise UserError(f"{who(member)} isn't timed out.")
         await member.timeout(None, reason=audit(ctx, reason))
@@ -232,9 +233,14 @@ class Moderation(commands.Cog):
     @commands.hybrid_command()
     @mod_perms(moderate_members=True)
     async def reason(self, ctx: commands.Context, number: int, *, reason: str):
-        """Change a case's reason."""
-        if not await cases.set_reason(self.bot.pool, ctx.guild.id, number, reason):
+        """Change a case's reason. Your own cases, or any with Manage Server."""
+        case = await cases.get(self.bot.pool, ctx.guild.id, number)
+        if case is None:
             raise UserError(f"There's no case #{number}.")
+        if case["moderator_id"] != ctx.author.id and not ctx.author.guild_permissions.manage_guild:
+            raise UserError("Only the case's moderator or someone with Manage Server can edit it.")
+        old = case["reason"] or "none"
+        await cases.set_reason(self.bot.pool, ctx.guild.id, number, f"{reason} (was: {old})"[:1000])
         await ctx.send(f"Updated the reason for case #{number}.")
 
     @commands.hybrid_command()
