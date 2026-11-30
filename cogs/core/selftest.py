@@ -1,6 +1,8 @@
 """Owner-only smoke test that reports which commands crash.
 
 `selftest` runs every read-only command that needs no arguments. Nothing changes.
+Only commands that haven't passed before are run (new ones, or ones that failed);
+passes are kept in the selftest_passed table. `selftest all` re-checks everything.
 
 `selftest full` also builds a sandbox (a private channel, a role and a message in that
 channel) and runs SCENARIOS against it: setup, config and channel/role tools. Every
@@ -219,32 +221,58 @@ def fill(line: str, fields: dict[str, str]) -> str:
     return line
 
 
-async def _record(results, ctx, line, fields):
+async def _record(results, ctx, line, fields, passed_now):
     outcome, detail = await run_line(ctx, fill(line, fields))
     results[outcome].append(f"`{line}`" + (f" — {detail}" if detail else ""))
+    if outcome == "ok":
+        passed_now.append(line)
 
 
-async def selftest(ctx: commands.Context, full: bool = False) -> None:
-    cmds = safe_commands(ctx.bot)
+def untested(cmds, scenarios, passed: set[str]):
+    """What hasn't passed a self-test yet. Keys are a command's name, or a scenario line
+    as written in SCENARIOS. A scenario runs again whole if any of its lines is new or
+    didn't pass, since its steps depend on each other."""
+    return (
+        [c for c in cmds if c.qualified_name not in passed],
+        [(s, u) for s, u in scenarios if not set(s + u) <= passed],
+    )
+
+
+async def selftest(ctx: commands.Context, full: bool = False, everything: bool = False) -> None:
+    db = ctx.bot.db
+    passed = set()
+    if not everything:
+        passed = {r["key"] for r in await db.fetch("SELECT key FROM selftest_passed")}
+    cmds, scenarios = untested(safe_commands(ctx.bot), SCENARIOS if full else [], passed)
+    if not cmds and not scenarios:
+        await ctx.send(
+            "Nothing new to test: everything passed before. "
+            f"`{ctx.clean_prefix}selftest {'full ' if full else ''}all` re-checks everything."
+        )
+        return
+    scope = "" if everything else "new or previously failing "
     if full:
-        steps = sum(len(s) + len(u) for s, u in SCENARIOS)
+        steps = sum(len(s) + len(u) for s, u in scenarios)
         intro = (
-            f"Running {len(cmds)} read-only commands, then {steps} commands against a private "
-            f"`#{SANDBOX}` channel and two `@{SANDBOX}` roles that are deleted afterwards. "
-            "No member is targeted. Expect a burst of messages; the report comes last."
+            f"Running {len(cmds)} {scope}read-only commands, then {steps} commands against "
+            f"a private `#{SANDBOX}` channel and two `@{SANDBOX}` roles that are deleted "
+            "afterwards. No member is targeted. Expect a burst of messages; the report comes last."
         )
     else:
         intro = (
-            f"Running {len(cmds)} read-only commands here. Expect a burst of messages; "
-            "the report comes last. Nothing is changed."
+            f"Running {len(cmds)} {scope}read-only commands here. Expect a burst of "
+            "messages; the report comes last. Nothing is changed."
         )
     await ctx.send(intro)
     results: dict[str, list[str]] = {"ok": [], "skipped": [], "timeout": [], "failed": []}
+    passed_now: list[str] = []
     for cmd in cmds:
         outcome, detail = await run_one(ctx, cmd)
         results[outcome].append(f"`{cmd.qualified_name}`" + (f" — {detail}" if detail else ""))
+        if outcome == "ok":
+            passed_now.append(cmd.qualified_name)
 
-    if full:
+    if scenarios:
         try:
             channel, role, secrole, message = await _make_sandbox(ctx)
         except discord.HTTPException as e:
@@ -261,19 +289,24 @@ async def selftest(ctx: commands.Context, full: bool = False) -> None:
                 "me": ctx.author.mention,
             }
             try:
-                for steps, undo in SCENARIOS:
+                for steps, undo in scenarios:
                     try:
                         for line in steps:
-                            await _record(results, ctx, line, fields)
+                            await _record(results, ctx, line, fields, passed_now)
                     finally:
                         for line in undo:
-                            await _record(results, ctx, line, fields)
+                            await _record(results, ctx, line, fields, passed_now)
             finally:
                 results["failed"] += await _remove_sandbox(ctx.guild)
 
+    await db.executemany(
+        "INSERT INTO selftest_passed (key) VALUES ($1)"
+        " ON CONFLICT (key) DO UPDATE SET passed_at = now()",
+        [(k,) for k in passed_now],
+    )
     failed = results["failed"]
     e = discord.Embed(
-        title="Self-test" + (" (full)" if full else ""),
+        title="Self-test" + (" (full)" if full else "") + ("" if everything else " — new only"),
         color=discord.Color.red() if failed else discord.Color.green(),
         description=(
             f"✅ {len(results['ok'])} ok · ❌ {len(failed)} failed · "

@@ -111,10 +111,13 @@ class Core(commands.Cog):
     @commands.command(name="selftest", hidden=True)
     @commands.is_owner()
     @commands.guild_only()
-    async def selftest_(self, ctx: commands.Context, mode: str | None = None):
-        """Run every read-only command here and report which ones crash. Use a test channel.
-        `selftest full` also runs setup/config commands against a temporary sandbox."""
-        await selftest(ctx, full=mode == "full")
+    async def selftest_(self, ctx: commands.Context, *, mode: str = ""):
+        """Test commands that haven't passed a self-test yet and report which ones crash.
+        Use a test channel. `selftest full` also runs setup/config commands against a
+        temporary sandbox; add `all` (`selftest all`, `selftest full all`) to re-check
+        everything."""
+        words = set(mode.lower().split())
+        await selftest(ctx, full="full" in words, everything="all" in words)
 
     @commands.command(hidden=True)
     @commands.is_owner()

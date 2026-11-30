@@ -425,3 +425,21 @@ def test_auto_granted_roles_refuse_powerful_roles():
     # at grant time there is no member to compare with; power still blocks it
     assert role_grant_problem(Role(50), None) is None
     assert role_grant_problem(Role(5, ["ban_members"]), None) == "common.role_grant.dangerous"
+
+
+def test_selftest_only_picks_what_has_not_passed():
+    from types import SimpleNamespace as NS
+
+    from cogs.core.selftest import untested
+
+    cmds = [NS(qualified_name="ping"), NS(qualified_name="ticket list")]
+    scenarios = [(["alias add x ping"], ["alias remove x"]), (["topic {ch} hi"], [])]
+    passed = {"ping", "alias add x ping", "alias remove x"}
+    new_cmds, new_scenarios = untested(cmds, scenarios, passed)
+    assert [c.qualified_name for c in new_cmds] == ["ticket list"]
+    assert new_scenarios == [(["topic {ch} hi"], [])]
+    # one line of a scenario not passed (e.g. its undo failed) reruns the whole scenario
+    _, again = untested(cmds, scenarios, {"alias add x ping"})
+    assert (["alias add x ping"], ["alias remove x"]) in again
+    # nothing passed yet (or `selftest all`): everything runs
+    assert untested(cmds, scenarios, set()) == (cmds, scenarios)
