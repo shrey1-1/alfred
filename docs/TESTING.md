@@ -122,5 +122,39 @@ config are cached in `cogs/security/cache.py`, so if a change doesn't take effec
 - [ ] Anti-bot: `?antibot`, protect a channel; a bot posting there is deleted → `cogs/setup/modules/antibot/`, `cogs/setup/listeners/antibot.py` · `public.antibot_channels`, `public.antibot_whitelist`
 - [ ] Bot-only: `?botonly` a channel; a non-mod human's message there is deleted → `cogs/setup/modules/botonly/`, `listeners/botonly.py` · `public.botonly_channels`
 
+## Phase 4: Tickets and applications (untested)
+Use the alt as the member opening tickets and your account as staff. Commands live in
+`cogs/setup/modules/ticket/` and `cogs/setup/modules/application/`; opening, closing,
+claiming and transcripts live in `cogs/setup/tickets/utils.py`, buttons in
+`cogs/setup/tickets/views.py`. All tables are in the `tickets` and `applications` schemas.
+
+### Setup
+- [ ] `?ticket setup` walks through the wizard and ends with a working config → `modules/ticket/wizard.py`, `_base.py` · `tickets.config`
+- [ ] `?ticket settings logs #ticket-logs`, `?ticket settings supportrole add @Support` → `modules/ticket/settings.py` · `tickets.config`
+- [ ] `?ticket topic add Support`, then `?ticket topics` lists it → `modules/ticket/topic.py` · `tickets.topics`
+- [ ] `?ticket send #support`: a panel with an open button or dropdown appears → `_base.py` `ticket_send`, `tickets/views.py` `TicketPanelView` · `tickets.panels`
+
+### A full ticket (the Phase 4 goal)
+- [ ] The alt clicks the panel: a private ticket channel opens and only the alt, staff and Alfred can see it → `tickets/utils.py` `create_ticket` · `tickets.open`
+- [ ] Click **Claim** as staff: the ticket shows who claimed it → `tickets/views.py` `TicketControlView`, `modules/ticket/claim.py`
+- [ ] `?ticket allow @someone` adds a third person; `?ticket unallow` removes them → `modules/ticket/extra.py` · `tickets.open`
+- [ ] Click **Close**: the ticket log gets a "Ticket Closed" entry **with a `transcript-….html` file**, and the alt gets the same in DM. Open the file in a browser: it shows the conversation → `tickets/utils.py` `close_ticket`, `tickets/transcripts.py`
+- [ ] Reopen it from the closed message, then delete it → `tickets/views.py` `TicketClosedView`, `utils.py` `reopen_ticket`/`delete_ticket`
+- [ ] Restart the bot (`docker compose restart bot`), then use the panel and ticket buttons again: they still work → `cogs/setup/__init__.py` `cog_load` (add_view)
+- [ ] If no transcript arrives: `docker compose logs bot | grep -i transcript` (export failures are logged, and closing still works)
+
+### Extras
+- [ ] Limits: `?ticket limit 1`, the alt opens a second ticket → refused → `modules/ticket/settings.py` · `tickets.config`
+- [ ] Blacklist: `?ticket blacklist @alt test`, the alt can't open a ticket; `?ticket unblacklist @alt` → `modules/ticket/admin.py` · `tickets.blacklist`
+- [ ] Forms: `?ticket forms create Feedback`, add a field, `?ticket forms attach Support Feedback`; opening a Support ticket shows the form, and answers appear in the ticket → `modules/ticket/forms.py` · `tickets.forms`, `tickets.form_fields`
+- [ ] Inactivity: `?ticket option inactivity Support 1h` (or a short value); the ticket gets a reminder, then auto-closes per `autoclose` → `tickets/utils.py` `inactivity_check_loop`, `modules/ticket/timers.py`
+- [ ] Rating: after closing, the alt's DM offers a rating; it shows in `?ticket stats` → `tickets/views.py` `DmRatingSelectView` · `tickets.ratings`
+- [ ] Profiles: `?ticket profile set rename claimed-{user}`; claiming renames the channel → `modules/ticket/profiles.py` · `tickets.profiles`
+
+### Applications
+- [ ] `?application create staff`, `?application review staff #applications`, `?application panel #apply-here staff` → `modules/application/` · `applications.forms`, `applications.panel_config`
+- [ ] The alt applies from the panel and fills the form: the submission appears in #applications with Accept/Deny → `modules/application/views.py` · `applications.submissions`
+- [ ] Restart, then Accept: the alt gets the role from `?application role staff @Role` and a DM; Deny sends a DM → `views.py` `ApplicationDecision`
+
 ## Restart and shutdown
 - [ ] `docker compose restart bot`: no `never awaited` or `Traceback` in `docker compose logs --since 2m bot` → each cog's `cog_unload` / `cog_load`

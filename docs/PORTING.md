@@ -19,7 +19,8 @@ slug's framework (its Context, converters, settings, Redis, IPC...) onto Alfred.
    start/stop slug's loops and register its persistent views; call `super().cog_load()`.
 6. **Check**: `ruff check`, `pytest` (CI also runs the Postgres-backed tests). The suite
    catches: missing imports (even inside functions), bot attributes Alfred lacks, SQL that
-   doesn't match the schema, cogs that fail to load or clash, help pages over Discord limits.
+   doesn't match the schema (including ON CONFLICT keys and tables without keys), missing
+   translation keys, cogs that fail to load or clash, help pages over Discord limits.
 7. **Write the test list**: add the feature's steps to `docs/TESTING.md`, with the file to
    look at in brackets, so a failed item points straight at the code.
 
@@ -29,3 +30,7 @@ slug's framework (its Context, converters, settings, Redis, IPC...) onto Alfred.
 - Redis is in memory (`bot/slug/memstore.py`): one process, lost on restart.
 - No premium tiers: every limit is unlimited.
 - `mod_action` events use slug's signature `(guild, actor, target, action, reason, case_id)`.
+- Transcripts: slug uploaded them to its CDN and linked them on slug.lat. Alfred only attaches
+  the HTML file (`cogs/setup/tickets/transcripts.py`); links come with the Phase 9 website.
+- Translations: slug's `locales/en.json` is nested; Alfred's is flat. Copy every key the
+  ported code uses (CI fails on a missing one; users would otherwise see the raw key).

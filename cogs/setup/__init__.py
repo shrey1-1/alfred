@@ -38,6 +38,12 @@ from .listeners import (
 )
 from .modules.alias import AliasMixin
 from .modules.antibot import AntiBotMixin
+from .modules.application import ApplicationMixin
+from .modules.application.views import (
+    ApplicationDecision,
+    ApplicationFormApply,
+    ApplicationPanelView,
+)
 from .modules.autoreact import AutoreactMixin
 from .modules.autoresponder import AutoresponderMixin
 from .modules.autorole import AutoroleMixin
@@ -63,9 +69,17 @@ from .modules.stickymessage import StickymessageMixin
 from .modules.suggestions import SuggestionsMixin
 from .modules.suggestions.views import SuggestionView
 from .modules.tag import TagMixin
+from .modules.ticket import TicketMixin
 from .modules.timer import TimerMixin
 from .modules.vanity import VanityMixin
 from .modules.wlc import WelcomeMixin
+from .tickets.utils import inactivity_check_loop
+from .tickets.views import (
+    DynamicTicketJoinApprove,
+    TicketClosedView,
+    TicketControlView,
+    TicketOpenView,
+)
 
 log = logging.getLogger(__name__)
 
@@ -99,6 +113,8 @@ class Setup(
     StickymessageMixin,
     SuggestionsMixin,
     TagMixin,
+    TicketMixin,
+    ApplicationMixin,
     TimerMixin,
     VanityMixin,
     WelcomeMixin,
@@ -133,6 +149,16 @@ class Setup(
         self.bot.add_view(SuggestionView(self.bot))
         self.bot.add_view(GiveawayView(self.bot))
         self.bot.add_view(PaginationView(self.bot))  # page buttons survive restarts
+        # tickets and applications: buttons survive restarts, panels re-synced
+        self.bot.add_view(TicketOpenView(self.bot))
+        self.bot.add_view(TicketControlView(self.bot))
+        self.bot.add_view(TicketClosedView(self.bot))
+        self.bot.add_dynamic_items(DynamicTicketJoinApprove)
+        self.bot.add_view(ApplicationPanelView(self.bot))
+        self.bot.add_dynamic_items(ApplicationDecision, ApplicationFormApply)
+        self.inactivity_task = asyncio.create_task(inactivity_check_loop(self.bot))
+        self.ticket_timer_task = asyncio.create_task(self._ticket_timer_loop())
+        self._panel_sync_task = asyncio.create_task(self._startup_sync_ticket_panels())
         self.giveaway_task = asyncio.create_task(start_giveaway_loop(self.bot))
         self._boosterrole_sweep.start()
         self._timer_loop.start()
@@ -144,6 +170,9 @@ class Setup(
         # Explicit: slug's mixins mix sync/async unload hooks, so a super() chain stops early.
         self.giveaway_task.cancel()
         self._antibot_task.cancel()
+        self.inactivity_task.cancel()
+        self.ticket_timer_task.cancel()
+        self._panel_sync_task.cancel()
         for loop in (
             self._boosterrole_sweep,
             self._timer_loop,

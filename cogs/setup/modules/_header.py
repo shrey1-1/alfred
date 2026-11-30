@@ -38,12 +38,12 @@ from bot.slug.compat import (
     has_perks,
     require_leveling,
 )
-from bot.slug.compat import in_ticket, ticket_support, ticket_participant
+from cogs.setup.tickets.checks import in_ticket, ticket_support, ticket_participant
 from bot.slug.compat import colors, get_color
 from bot.slug.compat import get_user_tier, get_guild_tier, TIER_PREMIUM
 from cogs.setup.giveaway_feature import GiveawayView, start_giveaway_loop
 from bot.slug.compat import LevelData, required_xp
-from bot.slug.compat import (
+from cogs.setup.tickets.utils import (
     close_ticket,
     create_ticket,
     create_transcript,
@@ -57,7 +57,7 @@ from bot.slug.compat import (
     reopen_ticket,
     update_ticket_priority,
 )
-from bot.slug.compat import (
+from cogs.setup.tickets.views import (
     TicketClosedView,
     TicketControlView,
     TicketOpenView,

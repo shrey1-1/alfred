@@ -198,9 +198,15 @@ NEVER_RUN = {
     "warn", "jail", "unjail", "chatban", "vcban", "quarantine", "purge", "nuke", "massban",
     "role add", "role remove", "role all", "role humans", "role bots", "nickname",
     "lockdown all", "unlockdown all", "backup", "extraowner", "guardian", "panicmode",
+    "ticket close", "ticket blacklist", "ticket reset", "ticket settings reset", "ticket setup",
+    "ticket admin", "ticket allow", "ticket move", "ticket profiles clear", "apply",
 }  # fmt: skip
-SECURITY_ROOTS = {"antinuke", "antiraid", "filter", "restrictcommand", "disable", "guardian"}
-ROLE_GRANTING_ROOTS = {"autorole", "reactionrole", "buttonrole", "vanity", "tag", "boosterrole"}
+SECURITY_ROOTS = {
+    "antinuke", "antiraid", "filter", "restrictcommand", "disable", "guardian", "ticket",
+}  # fmt: skip
+ROLE_GRANTING_ROOTS = {
+    "autorole", "reactionrole", "buttonrole", "vanity", "tag", "boosterrole", "application",
+}  # fmt: skip
 READ_ONLY = {"history", "warnings"}  # commands with arguments that only display things
 
 
@@ -302,14 +308,17 @@ async def test_bot_has_every_attribute_ported_code_uses(monkeypatch):
     await bot.close()
 
 
-async def test_ticket_lookups_are_quiet_until_phase_4():
-    """slug checks is_ticket_channel on every message; it must not raise."""
+def test_tickets_are_real_and_only_leveling_is_stubbed():
+    """Phase 4 replaced the ticket placeholders; leveling (Phase 5) is still one."""
     from bot.slug import compat
+    from cogs.setup.modules import _header
+    from cogs.setup.tickets import utils, views
 
-    assert await compat.is_ticket_channel(None, 123) is False
-    assert await compat.get_ticket_config(None, 1) is None
+    assert _header.is_ticket_channel is utils.is_ticket_channel
+    assert _header.TicketControlView is views.TicketControlView
+    assert not hasattr(compat, "is_ticket_channel") and not hasattr(compat, "create_ticket")
     with pytest.raises(compat.UserError):
-        compat.create_ticket()  # real ticket actions still say "not available yet"
+        compat.required_xp()
 
 
 def test_every_import_in_ported_code_resolves():
@@ -353,3 +362,21 @@ def test_every_import_in_ported_code_resolves():
                     except ImportError:
                         problems.append(f"{path}:{node.lineno} {node.module}.{alias.name} missing")
     assert not problems, "\n".join(problems)
+
+
+def test_every_translation_key_used_exists():
+    """A missing key shows users the raw key ("cogs.security.filter...") instead of
+    a sentence, and nothing crashes, so only this catches it."""
+    import json
+    import pathlib
+    import re
+
+    strings = json.loads(pathlib.Path("locales/en.json").read_text(encoding="utf-8"))
+    pat = re.compile(r"""\btr\(\s*["']([\w.]+)["']""")
+    missing = sorted(
+        f"{key}  <- {path}"
+        for path in [*pathlib.Path("cogs").rglob("*.py"), *pathlib.Path("bot").rglob("*.py")]
+        for key in pat.findall(path.read_text())
+        if key not in strings
+    )
+    assert not missing, "keys missing from locales/en.json:\n" + "\n".join(missing)

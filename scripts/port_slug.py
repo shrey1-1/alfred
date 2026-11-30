@@ -24,6 +24,9 @@ REWRITES = [
     (r"\bextensions\.events\.customcommand\b", "bot.slug.customcommand"),
     (r"\bextensions\.events\.guild\.autoresponders\b", "cogs.setup.autoresponders"),
     (r"\bextensions\.features\.giveaway\b", "cogs.setup.giveaway_feature"),
+    (r"\bextensions\.features\.tickets\b", "cogs.setup.tickets"),
+    (r"\bbot\.utilities\.arsenal\.tickets\b", "cogs.setup.tickets.checks"),
+    (r"\bbot\.utilities\.media\.transcripts\b", "cogs.setup.tickets.transcripts"),
     (r"\blib\.parser\b", "bot.slug.parser"),
     (r"\bbot\.utilities\.runtime\.log_buffer\b", "bot.slug.log_buffer"),
     (r"\bbot\.utilities\.runtime\.squall\b", "bot.slug.squall_client"),
@@ -35,7 +38,7 @@ REWRITES = [
 # Any remaining import from these goes to the compat layer.
 TO_COMPAT = re.compile(
     r"^(\s*)from (bot\.(?:utilities|pipeline|ui|logger|checks)[\w.]*|bot\.slug(?=\s+import)"
-    r"|settings[\w.]*|lib\.regex|extensions\.features\.(?:tickets|leveling)[\w.]*"
+    r"|settings[\w.]*|lib\.regex|extensions\.features\.leveling[\w.]*"
     r"|extensions\.cogs\.(?:mod|eco)[\w.]*) import",
     re.M,
 )

@@ -2,7 +2,7 @@
 
 An all-in-one Discord bot: moderation, server setup, anti-nuke and anti-raid, tickets, leveling, economy, games, music, and a web dashboard.
 
-> Status: Phases 0–1 done; Phases 2–3 written, awaiting Discord testing (docs/TESTING.md). See [docs/PLAN.md](docs/PLAN.md) for the full plan.
+> Status: Phases 0–1 done; Phases 2–4 written, awaiting Discord testing (docs/TESTING.md). See [docs/PLAN.md](docs/PLAN.md) for the full plan.
 
 ## Stack
 
@@ -48,4 +48,4 @@ python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 
 ## Credits
 
-The feature set is modelled on [slug](https://github.com/slug-discord/slug) (MIT License, Copyright (c) 2026 slug). Parts of Alfred are copied from slug and keep that notice: `bot/slug/`, `cogs/modtools/`, `cogs/setup/`, `cogs/security/`, `locales/en.json`, `migrations/003_modtools.sql`, `005_setup.sql`, `009_security.sql` and `010_antibot.sql`. [squall](https://github.com/wanderer-npm/squall) (MIT) is vendored in `vendor/squall/`.
+The feature set is modelled on [slug](https://github.com/slug-discord/slug) (MIT License, Copyright (c) 2026 slug). Parts of Alfred are copied from slug and keep that notice: `bot/slug/`, `cogs/modtools/`, `cogs/setup/`, `cogs/security/`, `locales/en.json`, `migrations/003_modtools.sql`, `005_setup.sql`, `009_security.sql`, `010_antibot.sql` and `012_tickets.sql`. [squall](https://github.com/wanderer-npm/squall) (MIT) is vendored in `vendor/squall/`. Ticket transcripts are rendered by [chat-exporter](https://github.com/mahtoid/DiscordChatExporterPy) (GPL-3.0), installed as a dependency.

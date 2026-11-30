@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from cogs.setup.giveaway_feature import GiveawayView
-from bot.slug.compat import (
+from cogs.setup.tickets.views import (
     TicketClosedView,
     TicketControlView,
     TicketOpenView,

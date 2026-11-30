@@ -86,6 +86,38 @@ SCENARIOS: list[tuple[list[str], list[str]]] = [
         ["antinuke rolelock add {secrole}", "antinuke rolelock list"],
         ["antinuke rolelock remove {secrole}"],
     ),  # fmt: skip
+    # tickets and applications (config only; opening a ticket needs a person to click)
+    (
+        [
+            "ticket topic add alfredst",
+            "ticket topic description alfredst Self-test topic",
+            "ticket topic emoji alfredst " + EMOJI,
+            "ticket support add alfredst {secrole}",
+            "ticket support list",
+            "ticket topics",
+        ],
+        ["ticket support remove alfredst {secrole}", "ticket topic remove alfredst"],
+    ),  # fmt: skip
+    (
+        [
+            "ticket forms create alfredst",
+            "ticket forms field add alfredst Name name short_text yes",
+            "ticket forms fields alfredst",
+        ],
+        ["ticket forms delete alfredst"],
+    ),  # fmt: skip
+    (
+        ["ticket panelconfig create alfredst", "ticket panelconfig channel alfredst {ch}"],
+        ["ticket panelconfig delete alfredst"],
+    ),  # fmt: skip
+    (
+        [
+            "application create alfredst",
+            "application option label alfredst Self-test",
+            "application settings alfredst",
+        ],
+        ["application delete alfredst"],
+    ),  # fmt: skip
     # role and channel tools, on the sandbox only
     (["role color {role} #FF8800", "role hoist {role}", "role mentionable {role}"], []),
     (["role create alfred-selftest-tmp"], ["role delete alfred-selftest-tmp"]),
