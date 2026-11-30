@@ -3,86 +3,124 @@
 CI covers imports, migrations and every SQL query's tables/columns. These need a
 person on the test server. Prefix on the test server is `?`. Tick items as they pass.
 
-## Phase 1 (tested 2026-11-29, works)
-- [x] Cases, mod log, warn/kick/ban/timeout, hierarchy refusals, lockdown, jail
-- [ ] `?jail role @ExistingRole`, `?jail channel #existing`, `?jail log #existing`, then `?jail @alt` uses them
-- [ ] `?jail message {user.mention} you have been jailed` then `?jail @alt` posts it in the jail channel
+Every item reads: **do this** → **expect this** → `where the code is` · `its tables`.
+When an item fails, note what you saw and use the triage table below to find the layer before opening the file.
+
+## Before you start
+1. `docker compose ps`: bot, postgres (healthy) and squall are all `Up`.
+2. `docker compose logs bot | grep loaded` lists **core, moderation, modtools, setup, security**. A missing cog means it crashed on load, so grep the logs for its name first.
+3. As the owner, run `?selftest`. It runs every read-only command and lists the ones that crash. Fix those before testing anything by hand.
+4. Use an alt account whose top role is **below** Alfred's role. Alfred needs **View Audit Log**.
+
+## Triage: what you saw → where the bug is
+
+| What you saw | Layer | Look at |
+|---|---|---|
+| No reply at all, nothing in logs | Command not registered, or the prefix/alias is wrong | `?help <cmd>`; the cog's `__init__.py`; `?selftest` |
+| "You can't use that here." | A check failed (permissions, disabled or restricted command) | `bot/checks.py`; `?disablecmd` / `?restrictcmd` settings |
+| "You need **X**" / "I need **X**" | Missing Discord permission (expected behaviour) | Server role settings |
+| "Discord says I'm not allowed…" | Alfred's role is too low or a channel override blocks it | Role order; channel permissions |
+| "Something went wrong… Reference: `abc123`" | A bug: the command raised an exception | `docker compose logs bot \| grep -A40 abc123` (also posted to the error-log channel) |
+| "… isn't available yet." | The feature belongs to a later phase (tickets, leveling) | `bot/slug/compat.py` `_NotYet` (expected until Phase 4/5) |
+| The command replies but the event never happens (join, message, reaction) | Listener not firing, or it errors silently | The listener file in the item; `docker compose logs bot \| grep -i <feature>`; the intents in `bot/main.py` |
+| Works until `docker compose restart bot` | Persistent view, task loop or cache not restored in `cog_load` | The cog's `cog_load`; `bot.add_view(...)` calls |
+| Setting "saves" but is gone later | Write went to the wrong table/column, or no row exists | `docker compose exec postgres psql -U <DB user> -c "SELECT * FROM <table> WHERE guild_id=<id>"` |
+| Works without squall, slow or broken with it | REST proxy | `bot/squall.py`, `bot/slug/squall_client.py`; `docker compose logs squall` |
+
+Log tip: `docker compose logs --since 10m bot | grep -E "ERROR|Traceback"` shows only what broke while you were testing.
+
+---
+
+## Phase 0: Core
+- [ ] `?ping` and `/ping` → both reply → `cogs/core/__init__.py`
+- [ ] `?help`: four categories with counts; the dropdown opens each; ◀ ▶ page through Server setup → `cogs/core/help.py`
+- [ ] `?help jail` lists the jail subcommands; `?help emoji add` shows `many`; `?help moderation` opens that category → `cogs/core/help.py`
+- [ ] `/help` works the same; someone else can't click your help buttons → `cogs/core/help.py`
+- [ ] `?prefix !`: `!ping` works and `?ping` doesn't; `!prefix reset` puts it back → `cogs/core/__init__.py` · `guild_settings`
+- [ ] No-prefix: as an admin `?noprefix`, then `ping` with no prefix replies; `noprefix` turns it off → `cogs/core/__init__.py`, `bot/main.py` (prefix lookup) · `noprefix`
+- [ ] Remove your Administrator role: `ping` with no prefix stops working; a non-admin can't run `?noprefix` → same
+- [ ] With `ERROR_LOG_CHANNEL_ID` set, any "Reference: `abc123`" reply also appears in that channel and in `docker compose logs bot | grep abc123` → `bot/errors.py`
+
+## Phase 1: Moderation (core tested 2026-11-29)
+- [x] Cases, mod log, warn/kick/ban/timeout, hierarchy refusals, lockdown, jail → `cogs/moderation/__init__.py`, `cases.py` · `cases`
+- [ ] `?purge 10` → 10 messages gone, reply shows the count → `cogs/moderation/__init__.py` `purge`
+- [ ] Mod actions in the server log: with `?logging` set for "Bot Moderation Actions", a `?warn` appears there → `cogs/moderation/__init__.py` `log()` · `public.logging`
+
+### Jail
+- [ ] `?jail role @ExistingRole`, `?jail channel #existing`, `?jail log #existing`, then `?jail @alt` uses them → `cogs/modtools/jail.py` · `mod.jail_config`, `mod.jail_roles`
+- [ ] `?jail message {user.mention} you have been jailed`, then `?jail @alt` posts it in the jail channel → `jail.py` · `mod.jail_config`
+- [ ] `?jail @alt 2m test`: the reply and the DM say "for 2m (released in 2 minutes)" → `jail.py` · `mod.tempjail`
+- [ ] `?jail list` shows when the alt is released → `jail.py`
+- [ ] Within ~3 min: the alt has its roles back, there's an unjail case in the mod log, the jail log has an entry and the alt gets a DM → `jail.py` release loop · `mod.tempjail`, `cases`. If it fails: `docker compose logs bot | grep -i tempjail`
+
+### Mod tools
+- [ ] Give the alt a role; the alt leaves and rejoins; `?role restore @alt` gives it back (also after a restart) → `cogs/modtools/role.py`, `listeners.py` · `role_restore`
+- [ ] `?nickname force @alt Bob`; the alt changes their nickname and it snaps back to Bob → `cogs/modtools/members.py`, `listeners.py` · `public.forcenick`
+- [ ] `?role icon @Role <link to a .webp or .jpg>` sets the icon (needs boost level 2) → `cogs/modtools/role.py`
+- [ ] `?emoji add many :a: :b: :c:` (emojis from another server) adds all three; replying to a message with `?emoji many` also works → `cogs/modtools/emoji.py`
+- [ ] Chat ban / VC ban: `?help chatban`, ban the alt, the alt can't talk, unban → `chatban.py`, `vc.py` · `mod.chat_bans`, `mod.vc_bans`
+- [ ] `?lockdown` / unlock on one channel → `cogs/modtools/lockdown.py`
+
+### Appeals
+- [ ] `?appeals set #appeals`, then `?ban @alt test`: the alt's DM has an "Appeal this ban" button → `cogs/moderation/appeals.py` · `appeals`
+- [ ] The alt submits the form: the appeal appears in #appeals with Accept/Deny → `appeals.py`
+- [ ] Restart the bot, then press Accept: the alt is unbanned, an unban case is logged and the alt gets a DM (tests the persistent view) → `appeals.py` · `appeals`, `cases`
+- [ ] Ban again, appeal, press Deny: the alt gets a "denied" DM; a second appeal for that ban is refused → `appeals.py`
+- [ ] Someone without Ban Members presses Accept: refused → `appeals.py`
+
+## Phase 2: Server setup (untested)
+For each feature: configure it, test it, then `docker compose restart bot` and test it again.
+A feature lives in `cogs/setup/modules/<name>/main.py` (commands) and, when it reacts to events, `cogs/setup/listeners/<name>.py`.
+
+- [ ] Welcome / goodbye / join DM: `?welcome`, `?goodbye`, `?joindm`, then the alt joins and leaves → `modules/wlc`, `goodbye`, `joindm`; `listeners/wlc.py`, `goodbye.py`, `joindm.py` · `public.welcome_settings`, `public.goodbye_settings`, `public.joindm_settings`
+- [ ] Auto-role: `?autorole add @Role`; the alt rejoins and gets it → `modules/autorole` · `public.autorole`
+- [ ] Boost messages: `?boost` (needs a booster to fully test) → `modules/boost`, `listeners/boost.py` · `public.boost_settings`
+- [ ] Reaction roles: `?reactionrole`, react → role given; unreact → role removed → `modules/reactionrole` · `public.reaction_roles`
+- [ ] Button roles: `?buttonrole`, click → role toggled, also after a restart → `modules/buttonrole`, `listeners/buttons.py` · `public.button_roles`, `public.button_messages`
+- [ ] Vanity roles: `?vanity` → `modules/vanity`, `listeners/vanity.py` · `public.vanity_*`
+- [ ] Booster roles: `?boosterrole` → `modules/boosterrole` · `boosterrole.*`
+- [ ] Auto-responder: `?autoresponder add hello Hi there`; the alt says "hello" → `modules/autoresponder`, `cogs/setup/__init__.py` `_slug_message_features` · `public.autoresponders`
+- [ ] Auto-react: `?autoreact add hello 👋`, then say "hello" → `modules/autoreact`, `listeners/main.py` `_handle_autoreact` · `public.autoreact*`
+- [ ] Custom command: `?customcommand` / `?cc`, then run it → `modules/customcommand`, `cogs/setup/__init__.py` · `customcommands.commands`, `customcommands.history`
+- [ ] Tags: `?tag create`, `?tag <name>` → `modules/tag`, `listeners/tag.py` · `public.tag_*`
+- [ ] Embed builder: `?embed` → `modules/embed` · `dashboard.embeds`
+- [ ] Sticky message: `?stickymessage`; post 3 messages and the sticky stays at the bottom → `modules/stickymessage`, `listeners/stickymessage.py` · `public.stickymessage`
+- [ ] Alias: `?alias add b ban`, then `?b @alt` → `modules/alias` · `public.aliases`
+- [ ] Restrict / disable commands: `?restrictcmd`, `?disablecmd`; the blocked user gets "You can't use that here." → `modules/restrictcmd`, `disablecmd`, `bot/checks.py` · `public.restricted_commands`, `public.guild_disabled_commands`
+- [ ] Starboard: `?starboard`, star a message past the threshold → `modules/starboard`, `listeners/starboard.py` · `public.starboards`, `public.starboard_entries`
+- [ ] Suggestions: `?suggestions`, `?suggest something`, vote with the buttons, restart, vote again → `modules/suggestions` · `public.suggestion*`
+- [ ] Giveaway: `?giveaway start 1m 1 prize`, the alt enters, restart before it ends, a winner is still drawn → `modules/giveaway`, `cogs/setup/__init__.py` (giveaway task) · `public.giveaways`, `public.giveaway_entrants`
+- [ ] Giveaway with an invite requirement: can't work until invite tracking is ported (expected)
+- [ ] Timer (repeating message): `?timer` → `modules/timer`, `_timer_loop` · `public.timers`
+- [ ] Counters: `?counter`; the member-count channel name updates → `modules/counter` · `public.counters`
+- [ ] Bump reminder: `?bump`, then bump with Disboard; the reminder posts later → `modules/bump`, `listeners/bump.py` · `public.bump_settings`
+- [ ] Pagination: `?pagination create rules`, `?pagination add rules {embed}$v{title: Page 1}` (twice), `?pagination send rules #channel`; the arrows flip pages, also after a restart → `modules/pagination` · `public.pagination*`
+- [ ] Logging: `?logging` / `?log`, then edit/delete a message and have the alt join/leave → `modules/logging`, `listeners/logging.py` · `public.logging`, `public.logging_ignore`
+- [ ] Backup: `?backup create`, `?backup list` (restore on a throwaway server only) → `modules/backup` · `backups.*`
 
 ## Phase 3: Security (untested)
-Use `?help <command>` to see each group's subcommands. Anti-nuke needs Alfred's role near the
-top and **View Audit Log**. Run the nuke tests with an alt whose role is below Alfred's.
-If something fails, the file to look at is in brackets.
+Use `?help <command>` to see each group's subcommands. Run the nuke tests with the alt (below Alfred).
+Commands live in `cogs/security/modules/<name>/main.py`. Most detection lives in `cogs/security/guardian.py`
+(audit-log events) and `cogs/security/modules/listeners/main.py` (messages and joins). Whitelists and
+config are cached in `cogs/security/cache.py`, so if a change doesn't take effect, suspect the cache before the DB.
 
-- [ ] Anti-nuke setup: `?antinuke` (see subcommands): enable it, punishment ban, a log channel, the `channeldelete` and `ban` modules at threshold 2 [cogs/security/modules/antinuke/main.py]
-- [ ] Simulated nuke: give the alt Manage Channels, have it delete 2+ channels fast. The alt is banned, the channels are recreated, the log channel shows "AntiNuke Event" with "Punished in: …s" [cogs/security/guardian.py]
-- [ ] Time to ban with and without squall (the plan's "done when"): note "Punished in" with squall running; `sudo docker compose stop squall`, wait 20s, repeat; then `sudo docker compose start squall` [cogs/security/guardian.py, bot/slug/squall_client.py]
-- [ ] Whitelist: a whitelisted user deleting channels is NOT punished [cogs/security/cache.py]
-- [ ] Bot add: the alt (with Manage Server) adds a bot → the bot is kicked, the alt punished [guardian.py handle_botadd]
-- [ ] Panic mode: `?panicmode` locks the text channels [antinuke/main.py]
-- [ ] Anti-raid: `?antiraid`, enable mass join / account age / no avatar; join with a fresh alt [cogs/security/modules/antiraid/]
-- [ ] Filter: `?filter`, enable invites, links, caps, spam, words; a non-admin alt trips each [cogs/security/modules/filter/, modules/listeners/main.py on_message]
-- [ ] Verification: `?verification` enable + post the panel; the alt clicks verify and gets the role; still works after a restart [verification/]
-- [ ] Quarantine: `?quarantine` a member; they rejoin and are still quarantined [quarantine/, listeners/main.py _reapply_quarantine]
-- [ ] Honeypot: `?honeypot` set a channel; the alt posts there and is punished; the counter button goes up [honeypot/main.py]
-- [ ] Guardian (needs the GUARDIAN_KEY setting: `openssl rand -base64 32`): `?guardian` set a master password/2FA; giving a role Administrator is reverted until confirmed by DM [cogs/security/guardianPW.py, modules/guardian/main.py]
-- [ ] Extra owner: `?extraowner add @user`; they bypass anti-nuke and filters [extraowner/main.py]
-- [ ] Role snapshots: `?snapshot` (see subcommands) [antinuke/snapshot.py]
-- [ ] Anti-bot: `?antibot`, protect a channel; a bot posting there is deleted [cogs/setup/modules/antibot/, listeners/antibot.py]
-- [ ] Bot-only: `?botonly` a channel; a non-mod human's message there is deleted [cogs/setup/modules/botonly/, listeners/botonly.py]
-- [ ] Mod actions in the server log: with `?logging` set for "Bot Moderation Actions", a `?warn` shows up there (was silently broken) [cogs/moderation/__init__.py log()]
+- [ ] Anti-nuke setup: `?antinuke`, enable it, punishment ban, a log channel, the `channeldelete` and `ban` modules at threshold 2 → `modules/antinuke/main.py` · `antinuke.config`, `antinuke.modules`
+- [ ] Simulated nuke: give the alt Manage Channels and have it delete 2+ channels quickly. The alt is banned, the channels are recreated and the log shows "AntiNuke Event" with "Punished in: …s" → `cogs/security/guardian.py` · `antinuke.punished`
+- [ ] Time to ban with and without squall: note "Punished in" with squall running; `docker compose stop squall`, wait 20s, repeat; then `docker compose start squall` → `guardian.py`, `bot/slug/squall_client.py`
+- [ ] Whitelist: a whitelisted user deleting channels is NOT punished → `modules/antinuke/whitelist_ui.py`, `cache.py` · `antinuke.whitelist`
+- [ ] Bot add: the alt (with Manage Server) adds a bot; the bot is kicked and the alt punished → `guardian.py` `handle_botadd`
+- [ ] Panic mode: `?panicmode` locks the text channels → `modules/antinuke/main.py` · `antinuke.panic_config`
+- [ ] Role snapshots: `?snapshot` (see subcommands) → `modules/antinuke/snapshot.py` · `antinuke.role_snapshots`
+- [ ] Anti-raid: `?antiraid`, enable mass join / account age / no avatar; join with a fresh alt → `modules/antiraid/`, `modules/listeners/main.py` · `antiraid.config`, `antiraid.modules`
+- [ ] Filter: `?filter`, enable invites, links, caps, spam and words; a non-admin alt trips each one → `modules/filter/`, `modules/listeners/main.py` `on_message` · `public.filter_*`
+- [ ] Link allowlist: allow `example.com`; `https://sub.example.com/x` passes and `https://example.com.evil.io` is blocked → `modules/filter/` · `public.filter_link_whitelist`
+- [ ] Verification: `?verification` enable + post the panel; the alt solves the CAPTCHA and gets the role; wrong answers hit the attempt limit; still works after a restart → `modules/verification/` · `public.verification_config`
+- [ ] Quarantine: `?quarantine` a member; they rejoin and are still quarantined → `modules/quarantine/`, `modules/listeners/main.py` `_reapply_quarantine` · `public.quarantined_members`
+- [ ] Honeypot: `?honeypot` set a channel; the alt posts there and is punished; the counter button goes up → `modules/honeypot/main.py` · `public.honeypot_config`
+- [ ] Guardian (needs the `GUARDIAN_KEY` setting: `openssl rand -base64 32`): `?guardian` set a master password/2FA; giving a role Administrator is reverted until confirmed by DM → `cogs/security/guardianPW.py`, `modules/guardian/main.py` · `antinuke.guardian_*`
+- [ ] Extra owner: `?extraowner add @user`; they bypass anti-nuke and filters → `modules/extraowner/main.py` · `public.extra_owners`
+- [ ] Anti-bot: `?antibot`, protect a channel; a bot posting there is deleted → `cogs/setup/modules/antibot/`, `cogs/setup/listeners/antibot.py` · `public.antibot_channels`, `public.antibot_whitelist`
+- [ ] Bot-only: `?botonly` a channel; a non-mod human's message there is deleted → `cogs/setup/modules/botonly/`, `listeners/botonly.py` · `public.botonly_channels`
 
-## Jail durations (fixed 2026-11-30, untested)
-- [ ] `?jail @alt 2m test`: reply and DM say "for 2m (released in 2 minutes)"
-- [ ] `?jail list` shows when the alt is released
-- [ ] Within ~3 minutes: alt has its roles back, an unjail case is in the mod log, the jail log has an entry, the alt gets a DM
-- [ ] If not released: `sudo docker compose logs bot | grep -i tempjail` shows why (paste it)
-
-## Fixed after audit 2026-11-30 (untested)
-- [ ] Give the alt a role, alt leaves and rejoins, `?role restore @alt` gives it back (also after a bot restart)
-- [ ] `?nickname force @alt Bob`, alt changes nickname, it snaps back to Bob
-- [ ] `?role icon @Role <link to a .webp or .jpg>` sets the icon (needs boost level 2)
-- [ ] `?pagination create rules`, `?pagination add rules {embed}$v{title: Page 1}` (twice), `?pagination send rules #channel`: the arrows flip pages, also after a restart
-- [ ] Giveaway with an invite requirement: only works once invite tracking exists (not ported yet)
-
-## Appeals (untested)
-- [ ] `?appeals set #appeals`, then `?ban @alt test`: the alt's DM has an "Appeal this ban" button
-- [ ] Alt submits the form: the appeal appears in #appeals with Accept/Deny
-- [ ] Restart the bot, then press Accept: alt is unbanned, an unban case is logged, alt gets a DM
-- [ ] Ban again, appeal, press Deny: alt gets a "denied" DM; a second appeal for that ban is refused
-- [ ] Someone without Ban Members presses Accept: refused
-
-## No-prefix and multi-emoji (untested)
-- [ ] As an admin: `?noprefix`, then `ping` (no prefix) replies; `noprefix` turns it off
-- [ ] Remove your Administrator role: `ping` without prefix stops working
-- [ ] A non-admin can't run `?noprefix`
-- [ ] `?emoji add many :a: :b: :c:` (emojis from another server) adds all three; also try replying to a message with `?emoji many`
-
-## Help (untested)
-- [ ] `?help`: four categories with counts; the dropdown opens each; ◀ ▶ page through Server setup
-- [ ] `?help jail` lists all jail subcommands; `?help emoji add` shows `many`; `?help moderation` opens that category
-- [ ] `/help` works the same; someone else can't click your help buttons
-
-## Phase 2 (untested)
-Each feature: configure it, restart the bot (`sudo docker compose restart bot`), confirm it still works.
-
-- [ ] Welcome / goodbye / join DM: `?welcome`, `?goodbye`, `?joindm` (see each one's subcommands), then join/leave with the alt
-- [ ] Auto-role: `?autorole add @Role`, alt rejoins and gets it
-- [ ] Boost messages: `?boost` (needs a booster to fully test)
-- [ ] Reaction roles: `?reactionrole`; button roles: `?buttonrole`
-- [ ] Vanity roles: `?vanity`; booster roles: `?boosterrole`
-- [ ] Auto-responder: `?autoresponder add hello Hi there`, alt says "hello"
-- [ ] Auto-react: `?autoreact add hello 👋`, then say "hello" (fixed 2026-11-30: was failing silently)
-- [ ] Custom command: `?customcommand` / `?cc`, then run it
-- [ ] Tags: `?tag create`, `?tag <name>`
-- [ ] Embed builder: `?embed`
-- [ ] Sticky message: `?stickymessage`
-- [ ] Alias: `?alias add b ban`, then `?b @alt`
-- [ ] Restrict / disable commands: `?restrictcmd`, `?disablecmd`
-- [ ] Starboard: `?starboard`, star a message
-- [ ] Suggestions: `?suggestions`, then `?suggest something`, vote with the buttons, restart, vote again
-- [ ] Giveaway: `?giveaway start 1m 1 prize`, enter with the alt, restart before it ends, winner still drawn
-- [ ] Timer (repeating message): `?timer`
-- [ ] Counters: `?counter` (member count channel name updates)
-- [ ] Bump reminder: `?bump`
-- [ ] Logging: `?logging` / `?log`, then edit/delete a message and join/leave with the alt
-- [ ] Backup: `?backup create`, `?backup list` (restore on a throwaway server only)
+## Restart and shutdown
+- [ ] `docker compose restart bot`: no `never awaited` or `Traceback` in `docker compose logs --since 2m bot` → each cog's `cog_unload` / `cog_load`
