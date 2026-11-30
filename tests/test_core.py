@@ -192,6 +192,51 @@ async def test_selftest_only_runs_read_only_commands(monkeypatch):
     await bot.close()
 
 
+# Commands that act on members or wipe data; `selftest full` must never run them.
+NEVER_RUN = {
+    "ban", "unban", "softban", "hardban", "kick", "timeout", "untimeout", "mute", "unmute",
+    "warn", "jail", "unjail", "chatban", "vcban", "quarantine", "purge", "nuke", "massban",
+    "role add", "role remove", "role all", "role humans", "role bots", "nickname",
+    "lockdown all", "unlockdown all", "backup", "extraowner", "guardian", "panicmode",
+}  # fmt: skip
+
+
+async def test_selftest_full_scenarios_are_real_and_safe(monkeypatch):
+    import pkgutil
+
+    import cogs
+    from bot.main import Alfred
+    from cogs.core.help import command_pages
+    from cogs.core.selftest import SANDBOX, SCENARIOS, fill, resolve
+
+    monkeypatch.setenv("DISCORD_TOKEN", "t")
+    monkeypatch.setenv("POSTGRES_PASSWORD", "p")
+    bot = Alfred(config.load())
+    for mod in pkgutil.iter_modules(cogs.__path__, "cogs."):
+        await bot.load_extension(mod.name)
+
+    fields = {"ch": "<#1>", "role": "<@&2>", "msg": "https://x/3", "me": "<@4>"}
+    for steps, undo in SCENARIOS:
+        for line in steps + undo:
+            cmd = resolve(bot, line)
+            assert cmd is not None, f"{line!r} doesn't resolve to a command"
+            name = cmd.qualified_name
+            bad = {n for n in NEVER_RUN if name == n or name.startswith(n + " ")}
+            assert not bad, f"{line!r} runs {name}, which selftest must never run"
+            text = fill(line, fields)
+            assert "{ch}" not in text and "{role}" not in text and "{me}" not in text
+            # anything that takes a member must point at the owner, never someone else
+            assert "@" not in text.replace("<@4>", "").replace("<@&2>", "") or "embed" in text
+    # the cleanup deletes by name prefix, so temp roles must share it
+    assert all(SANDBOX in line for s, u in SCENARIOS for line in s + u if "role create" in line)
+
+    # help renders for every command (catches broken docstrings/signatures)
+    for cmd in bot.walk_commands():
+        for page in command_pages("?", cmd):
+            assert len(page) <= 6000
+    await bot.close()
+
+
 async def test_memstore_matches_what_slug_code_expects():
     from bot.slug.memstore import MemoryRedis, RateLimiter
 
