@@ -382,11 +382,12 @@ def test_every_translation_key_used_exists():
     assert not missing, "keys missing from locales/en.json:\n" + "\n".join(missing)
 
 
-def test_applications_refuse_to_hand_out_powerful_roles():
-    """slug let applications give out any role, Administrator included."""
+def test_auto_granted_roles_refuse_powerful_roles():
+    """Applications and the ticket owner role give roles out automatically; slug
+    allowed Administrator-level roles there."""
     import functools
 
-    from cogs.setup.modules.application._base import role_grant_problem
+    from bot.slug.compat import role_grant_problem
 
     @functools.total_ordering
     class Role:
@@ -414,10 +415,13 @@ def test_applications_refuse_to_hand_out_powerful_roles():
 
     mod = Member(Role(10))
     assert role_grant_problem(Role(5), mod) is None
-    assert role_grant_problem(Role(5, ["administrator"]), mod).endswith("role_dangerous")
-    assert role_grant_problem(Role(5, ["manage_roles"]), mod).endswith("role_dangerous")
-    assert role_grant_problem(Role(10), mod).endswith("role_above_you")
+    assert role_grant_problem(Role(5, ["administrator"]), mod) == "common.role_grant.dangerous"
+    assert role_grant_problem(Role(5, ["manage_roles"]), mod) == "common.role_grant.dangerous"
+    assert role_grant_problem(Role(10), mod) == "common.role_grant.above_you"
     assert role_grant_problem(Role(10), Member(Role(1), owner=True)) is None
-    assert role_grant_problem(Role(5, managed=True), mod).endswith("role_unassignable")
-    assert role_grant_problem(Role(5, assignable=False), mod).endswith("role_unassignable")
-    assert role_grant_problem(Role(0, default=True), mod).endswith("role_unassignable")
+    assert role_grant_problem(Role(5, managed=True), mod) == "common.role_grant.unassignable"
+    assert role_grant_problem(Role(5, assignable=False), mod) == "common.role_grant.unassignable"
+    assert role_grant_problem(Role(0, default=True), mod) == "common.role_grant.unassignable"
+    # at grant time there is no member to compare with; power still blocks it
+    assert role_grant_problem(Role(50), None) is None
+    assert role_grant_problem(Role(5, ["ban_members"]), None) == "common.role_grant.dangerous"

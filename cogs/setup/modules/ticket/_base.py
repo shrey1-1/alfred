@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from cogs.setup.modules._header import *
+from bot.slug.compat import role_grant_problem
 from cogs.setup.tickets.views import TicketPanelView, TicketOpenView
 import json as _json
 from cogs.setup.modules.ticket.wizard import TicketSetupWizard
@@ -845,6 +846,9 @@ class BaseTicketMixin(MixinMeta):
         ctx: Context,
         role: discord.Role,
     ):
+        # Everyone who opens a ticket gets this role, so it must not carry any power.
+        if problem := role_grant_problem(role, ctx.author):
+            return await ctx.warn(await ctx.tr(problem, role=role.mention))
         await self.bot.db.execute(
             """INSERT INTO tickets.config (guild_id, owner_role_id) VALUES ($1, $2) ON CONFLICT (guild_id) DO UPDATE SET owner_role_id = EXCLUDED.owner_role_id""",
             ctx.guild.id,

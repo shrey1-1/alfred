@@ -1504,6 +1504,22 @@ def is_dangerous(role: Role) -> bool:
     return any(value and permission in dangerous_perms for permission, value in role.permissions)
 
 
+def role_grant_problem(role: Role, member) -> str | None:
+    """Why Alfred must not hand `role` out automatically for `member`, as a locale key.
+
+    For roles members receive without a moderator choosing them each time (application
+    approvals, the ticket owner role). slug allowed Administrator-level roles there.
+    Checked when the role is configured and again whenever it's given.
+    """
+    if role.is_default() or role.managed or not role.is_assignable():
+        return "common.role_grant.unassignable"
+    if is_dangerous(role):
+        return "common.role_grant.dangerous"
+    if member is not None and member.id != member.guild.owner_id and role >= member.top_role:
+        return "common.role_grant.above_you"
+    return None
+
+
 class ExactUser(UserConverter):
     async def convert(self, ctx: Context, argument: str) -> User:
         pattern = r"<@!?\d+>$" if ctx.command.name.startswith("purge") else r"\d+$|<@!?\d+>$"

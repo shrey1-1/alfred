@@ -7,7 +7,7 @@ import secrets
 
 import discord
 
-from bot.slug.compat import COLORS, EMOJIS
+from bot.slug.compat import COLORS, EMOJIS, role_grant_problem, tr
 
 DASHBOARD_URL = "https://slug.lat/@me/dashboard"
 
@@ -216,6 +216,14 @@ class _RolesModal(discord.ui.Modal):
         interaction: discord.Interaction,
     ):
         support_ids = [r.id for r in (getattr(self.support, "values", None) or [])]
+        owner = (getattr(self.owner, "values", None) or [None])[0]
+        if isinstance(owner, discord.Role) and (
+            problem := role_grant_problem(owner, interaction.user)
+        ):
+            # Everyone who opens a ticket gets this role, so it must not carry any power.
+            return await interaction.response.send_message(
+                await tr(problem, role=owner.mention), ephemeral=True
+            )
         await self.wizard.bot.db.execute(
             """UPDATE tickets.config SET
                  support_role_ids = COALESCE($1, support_role_ids),

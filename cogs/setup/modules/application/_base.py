@@ -5,22 +5,7 @@ from __future__ import annotations
 import json
 
 from cogs.setup.modules._header import *
-from bot.slug.compat import is_dangerous
-
-
-def role_grant_problem(role: discord.Role, member: discord.Member) -> str | None:
-    """Why `member` may not have applications hand out `role` (a locale key), or None.
-
-    slug let anyone with Manage Server pick any role, including Administrator, and
-    any reviewer then gave it out. Checked when the role is set and again on approval.
-    """
-    if role.is_default() or role.managed or not role.is_assignable():
-        return "config.application.settings.role_unassignable"
-    if is_dangerous(role):
-        return "config.application.settings.role_dangerous"
-    if member.id != member.guild.owner_id and role >= member.top_role:
-        return "config.application.settings.role_above_you"
-    return None
+from bot.slug.compat import role_grant_problem  # noqa: F401 - used by views/settings
 
 
 VALID_FIELD_TYPES = (

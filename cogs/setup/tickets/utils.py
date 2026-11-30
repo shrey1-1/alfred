@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 import discord
 
-from bot.slug.compat import log
+from bot.slug.compat import log, role_grant_problem
 from bot.slug.compat import resolve_locale, tr
 from bot.slug.compat import COLORS
 
@@ -774,7 +774,7 @@ async def _create_ticket_locked(
 
     if config["owner_role_id"]:
         owner_role = guild.get_role(config["owner_role_id"])
-        if owner_role and owner_role.is_assignable() and not owner_role.permissions.administrator:
+        if owner_role and not role_grant_problem(owner_role, None):
             try:
                 await user.add_roles(owner_role, reason="Ticket opened")
             except discord.HTTPException:
@@ -1314,11 +1314,7 @@ async def reopen_ticket(
             pass
         if config and config["owner_role_id"]:
             owner_role = channel.guild.get_role(config["owner_role_id"])
-            if (
-                owner_role
-                and owner_role.is_assignable()
-                and not owner_role.permissions.administrator
-            ):
+            if owner_role and not role_grant_problem(owner_role, None):
                 try:
                     await ticket_user.add_roles(owner_role, reason="Ticket reopened")
                 except discord.HTTPException:
