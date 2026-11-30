@@ -200,14 +200,25 @@ NEVER_RUN = {
     "lockdown all", "unlockdown all", "backup", "extraowner", "guardian", "panicmode",
     "ticket close", "ticket blacklist", "ticket reset", "ticket settings reset", "ticket setup",
     "ticket admin", "ticket allow", "ticket move", "ticket profiles clear", "apply",
+    "level reset", "level set", "level rewards reset", "level rewards sync", "messages add",
+    "messages remove", "messages set", "messages reset", "messages resetall", "streaks claim",
+    "streaks restore",
 }  # fmt: skip
 SECURITY_ROOTS = {
     "antinuke", "antiraid", "filter", "restrictcommand", "disable", "guardian", "ticket",
 }  # fmt: skip
 ROLE_GRANTING_ROOTS = {
     "autorole", "reactionrole", "buttonrole", "vanity", "tag", "boosterrole", "application",
+    "level", "streaks",
 }  # fmt: skip
-READ_ONLY = {"history", "warnings"}  # commands with arguments that only display things
+# commands with no undo in SCENARIOS that only display things (checked to issue no
+# INSERT/UPDATE/DELETE when added)
+READ_ONLY = {
+    "history", "warnings", "level", "level leaderboard", "level voice leaderboard",
+    "messages", "messages leaderboard", "vctime", "vctime leaderboard", "user", "server",
+    "me", "rankings", "chart joins", "chart leaves", "chart voice", "chart combined",
+    "streaks leaderboard",
+}  # fmt: skip
 
 
 async def test_selftest_full_scenarios_are_real_and_safe(monkeypatch):

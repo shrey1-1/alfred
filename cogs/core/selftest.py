@@ -120,6 +120,39 @@ SCENARIOS: list[tuple[list[str], list[str]]] = [
         ],
         ["application delete alfredst"],
     ),  # fmt: skip
+    # leveling and stats: the image commands exercise bot/render.py
+    (
+        [
+            "level {me}",
+            "level leaderboard",
+            "level voice leaderboard",
+            "messages {me}",
+            "messages leaderboard",
+            "vctime {me}",
+            "vctime leaderboard",
+            "user {me}",
+            "server",
+            "me",
+            "rankings",
+            "chart joins",
+            "chart leaves",
+            "chart voice",
+            "chart messages {ch}",
+            "chart combined",
+            "streaks leaderboard",
+        ],
+        [],
+    ),  # fmt: skip
+    (["level ignore add {ch}", "level ignore list"], ["level ignore remove {ch}"]),
+    (
+        ["level rewards add 9999 {role}", "level rewards list"],  # level nobody reaches
+        ["level rewards remove {role}"],
+    ),  # fmt: skip
+    (
+        ["level rolemultiplier add {role} 1.5", "level multipliers"],
+        ["level rolemultiplier remove {role}"],
+    ),  # fmt: skip
+    (["stats ignore {ch}", "stats ignored"], ["stats unignore {ch}"]),
     # role and channel tools, on the sandbox only
     (["role color {role} #FF8800", "role hoist {role}", "role mentionable {role}"], []),
     (["role create alfred-selftest-tmp"], ["role delete alfred-selftest-tmp"]),

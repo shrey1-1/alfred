@@ -158,5 +158,32 @@ claiming and transcripts live in `cogs/setup/tickets/utils.py`, buttons in
 - [ ] The alt applies from the panel and fills the form: the submission appears in #applications with Accept/Deny → `modules/application/views.py` · `applications.submissions`
 - [ ] Restart, then Accept: the alt gets the role from `?application role staff @Role` and a DM; Deny sends a DM → `views.py` `ApplicationDecision`
 
+## Phase 5: Leveling and stats (untested)
+XP is awarded in `cogs/setup/listeners/leveling.py` (messages, voice, rejoin), the maths is
+in `cogs/setup/leveling/`, the `?level` commands in `cogs/setup/modules/level/main.py`, and
+stats in `cogs/stats/`. Every image (rank card, leaderboards, charts) is drawn by
+`bot/render.py`; if one says "Failed to render", `docker compose logs bot | grep -A20 "render "`
+shows why. Tables: `level.*` and `statistics.*`.
+
+### Leveling (the Phase 5 goal: XP follows the settings)
+- [ ] `?level enable`, then the alt sends a few messages a minute apart: `?level @alt` shows a rank card with XP rising → `listeners/leveling.py` `level_listener` · `level.member`
+- [ ] Cooldown: messages sent faster than the cooldown don't add XP (`?level config` shows it) → `level_listener` · `level.config`
+- [ ] `?level multiplier 2` doubles the XP per message; `?level rolemultiplier add @Role 3` beats it for that role → `level.config`, `level.role_multiplier`
+- [ ] `?level ignore add #channel`: messages there give no XP → `level.ignore`
+- [ ] Level-up: `?level set @alt 4`, then the alt chats to level 5: a level-up message appears (in `?level channel` if set) → `_send_levelup`
+- [ ] `?level message {embed}$v{description: {user.mention} hit {level}!}` then `?level message test` → `modules/level/main.py`
+- [ ] Rewards: `?level rewards add 5 @Lv5`; reaching level 5 gives the role. A role with Manage Roles, Ban Members or similar is refused → `cogs/setup/leveling/rewards.py` · `level.role`
+- [ ] The alt leaves and rejoins: its reward roles come back → `listeners/leveling.py` `restore_level_rewards`
+- [ ] Voice XP: `?level voice enable`, the alt sits in voice with someone else for a few minutes; `?level voice leaderboard` shows it → `_voice_level_tick` · `level.voice_active`, `level.member`
+- [ ] `?level leaderboard` shows an image with avatars → `bot/render.py` `leaderboard`
+
+### Stats
+- [ ] After some chatting: `?me`, `?user @alt`, `?server` show activity cards with numbers and charts → `cogs/stats/modules/activity/`, `bot/render.py` `activity`
+- [ ] `?messages @alt`, `?messages leaderboard`, `?vctime leaderboard` → `cogs/stats/modules/messages/`, `voice/`, `leaderboard/`
+- [ ] Charts: `?chart joins`, `?chart leaves`, `?chart voice`, `?chart messages #channel` → `cogs/stats/modules/charts/`
+- [ ] Counts survive a restart (they're saved in batches, so wait a minute before restarting) → `cogs/stats/main.py` `_flush_message_stats` · `statistics.member_activity`
+- [ ] `?stats ignore #channel`: messages there stop counting; `?stats unignore #channel` → `statistics.ignored_channels`
+- [ ] Streaks: `?streaks toggle`, chat on two days: `?streaks` shows a 2-day streak → `cogs/stats/modules/streaks/`, `cogs/stats/listeners.py` `streak_listener` · `statistics.streak_members`
+
 ## Restart and shutdown
 - [ ] `docker compose restart bot`: no `never awaited` or `Traceback` in `docker compose logs --since 2m bot` → each cog's `cog_unload` / `cog_load`
