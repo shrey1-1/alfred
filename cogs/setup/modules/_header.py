@@ -42,7 +42,7 @@ from cogs.setup.tickets.checks import in_ticket, ticket_support, ticket_particip
 from bot.slug.compat import colors, get_color
 from bot.slug.compat import get_user_tier, get_guild_tier, TIER_PREMIUM
 from cogs.setup.giveaway_feature import GiveawayView, start_giveaway_loop
-from bot.slug.compat import LevelData, required_xp
+from cogs.setup.leveling import LevelData, required_xp
 from cogs.setup.tickets.utils import (
     close_ticket,
     create_ticket,

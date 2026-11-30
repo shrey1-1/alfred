@@ -308,8 +308,8 @@ async def test_bot_has_every_attribute_ported_code_uses(monkeypatch):
     await bot.close()
 
 
-def test_tickets_are_real_and_only_leveling_is_stubbed():
-    """Phase 4 replaced the ticket placeholders; leveling (Phase 5) is still one."""
+def test_no_placeholders_left():
+    """Phases 4 and 5 replaced every "not available yet" stand-in with real code."""
     from bot.slug import compat
     from cogs.setup.modules import _header
     from cogs.setup.tickets import utils, views
@@ -317,8 +317,10 @@ def test_tickets_are_real_and_only_leveling_is_stubbed():
     assert _header.is_ticket_channel is utils.is_ticket_channel
     assert _header.TicketControlView is views.TicketControlView
     assert not hasattr(compat, "is_ticket_channel") and not hasattr(compat, "create_ticket")
-    with pytest.raises(compat.UserError):
-        compat.required_xp()
+    assert not hasattr(compat, "_NotYet") and not hasattr(compat, "required_xp")
+    from cogs.setup.leveling import leveling
+
+    assert _header.required_xp is leveling.required_xp and _header.LevelData is leveling.LevelData
 
 
 def test_every_import_in_ported_code_resolves():

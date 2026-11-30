@@ -12,6 +12,7 @@ import io
 import json
 import logging
 import re
+import types
 import unicodedata
 from collections.abc import Callable, Sequence
 from contextlib import suppress
@@ -1470,20 +1471,6 @@ async def apply_warn(bot, guild, target, moderator_id, reason):
     return {"case_id": case_id, "warn_count": None, "escalated": None}
 
 
-class _NotYet:
-    """Leveling (Phase 5) doesn't exist yet."""
-
-    def __init__(self, name):
-        self.name = name
-
-    def __call__(self, *_a, **_k):
-        raise UserError(f"{self.name} isn't available yet.")
-
-
-for _n in ("LevelData", "required_xp"):
-    globals()[_n] = _NotYet(_n)
-
-
 # --- copied from slug: security helpers (arsenal.is_dangerous, member converters, filter regexes)
 from discord.ext.commands import MemberNotFound, UserConverter, UserNotFound  # noqa: E402
 
@@ -1552,3 +1539,39 @@ FILTER_EMOJI = re.compile(
     r"|[\U000024C2-\U0001F251]",
     re.UNICODE,
 )
+
+
+# --- stand-ins for the two small libraries slug's stats code used (humanfriendly, humanize)
+def format_timespan(seconds: float) -> str:
+    """Like humanfriendly.format_timespan: 3725 -> "1 hour, 2 minutes and 5 seconds"."""
+    seconds = int(seconds)
+    if seconds < 1:
+        return "0 seconds"
+    parts = []
+    for name, size in (
+        ("week", 604800),
+        ("day", 86400),
+        ("hour", 3600),
+        ("minute", 60),
+        ("second", 1),
+    ):
+        count, seconds = divmod(seconds, size)
+        if count:
+            parts.append(f"{count} {name}{'s' if count != 1 else ''}")
+    return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+
+
+def _intword(value: int) -> str:
+    """Like humanize.intword: 12300 -> "12.3 thousand", 1200000 -> "1.2 million"."""
+    for size, name in (
+        (10**12, "trillion"),
+        (10**9, "billion"),
+        (10**6, "million"),
+        (10**3, "thousand"),
+    ):
+        if abs(value) >= size:
+            return f"{value / size:.1f} {name}"
+    return str(value)
+
+
+humanize = types.SimpleNamespace(intword=_intword)

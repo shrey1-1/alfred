@@ -96,6 +96,32 @@ CREATE TABLE IF NOT EXISTS level.member (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (guild_id, user_id)
 );
+CREATE TABLE IF NOT EXISTS level.role (
+    guild_id   BIGINT  NOT NULL,
+    role_id    BIGINT  NOT NULL,
+    level      INTEGER NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (guild_id, role_id)
+);
+CREATE TABLE IF NOT EXISTS level.voice_role (
+    guild_id   BIGINT  NOT NULL,
+    role_id    BIGINT  NOT NULL,
+    level      INTEGER NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (guild_id, role_id)
+);
+CREATE TABLE IF NOT EXISTS level.role_multiplier (
+    guild_id   BIGINT        NOT NULL,
+    role_id    BIGINT        NOT NULL,
+    multiplier NUMERIC(5, 2) NOT NULL DEFAULT 1.0,
+    PRIMARY KEY (guild_id, role_id)
+);
+CREATE TABLE IF NOT EXISTS level.ignore (
+    guild_id    BIGINT NOT NULL,
+    target_id   BIGINT NOT NULL,
+    target_type TEXT   NOT NULL CHECK (target_type IN ('channel', 'role', 'user')),
+    PRIMARY KEY (guild_id, target_id)
+);
 CREATE TABLE IF NOT EXISTS statistics.ignored_roles (
     guild_id bigint NOT NULL,
     role_id bigint NOT NULL,
@@ -161,6 +187,71 @@ CREATE INDEX IF NOT EXISTS idx_streak_members_leaderboard
         guild_id,
         current_streak DESC
     );
+CREATE TABLE IF NOT EXISTS level.voice_config (
+    guild_id                BIGINT PRIMARY KEY,
+    enabled                 BOOLEAN         NOT NULL DEFAULT FALSE,
+    interval_seconds        INTEGER         NOT NULL DEFAULT 60
+        CHECK (interval_seconds BETWEEN 10 AND 3600),
+    xp_per_interval         INTEGER         NOT NULL DEFAULT 5
+        CHECK (xp_per_interval BETWEEN 0 AND 1000),
+    xp_multiplier           NUMERIC(5, 2)   NOT NULL DEFAULT 1.0
+        CHECK (xp_multiplier BETWEEN 0 AND 100),
+    bonus_xp                INTEGER         NOT NULL DEFAULT 0
+        CHECK (bonus_xp BETWEEN 0 AND 1000),
+    min_members             INTEGER         NOT NULL DEFAULT 2
+        CHECK (min_members BETWEEN 1 AND 99),
+    min_session_seconds     INTEGER         NOT NULL DEFAULT 0
+        CHECK (min_session_seconds BETWEEN 0 AND 86400),
+    cooldown_seconds        INTEGER         NOT NULL DEFAULT 0
+        CHECK (cooldown_seconds BETWEEN 0 AND 86400),
+    notification_channel_id BIGINT,
+    ignore_muted            BOOLEAN         NOT NULL DEFAULT FALSE,
+    ignore_deafened         BOOLEAN         NOT NULL DEFAULT FALSE,
+    ignore_self_mute        BOOLEAN         NOT NULL DEFAULT FALSE,
+    ignore_self_deaf        BOOLEAN         NOT NULL DEFAULT TRUE,
+    ignore_afk_channel      BOOLEAN         NOT NULL DEFAULT TRUE,
+    ignore_streaming        BOOLEAN         NOT NULL DEFAULT FALSE,
+    require_microphone      BOOLEAN         NOT NULL DEFAULT TRUE,
+    require_camera          BOOLEAN         NOT NULL DEFAULT FALSE,
+    merge_xp                BOOLEAN         NOT NULL DEFAULT FALSE,
+    stack_roles             BOOLEAN         NOT NULL DEFAULT TRUE,
+    embed_code              TEXT,
+    updated_at              TIMESTAMPTZ     NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS level.voice_active (
+    guild_id      BIGINT      NOT NULL,
+    user_id       BIGINT      NOT NULL,
+    channel_id    BIGINT,
+    joined_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_tick_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_award_at TIMESTAMPTZ,
+    PRIMARY KEY (guild_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_level_voice_active_tick
+    ON level.voice_active (
+        guild_id,
+        last_tick_at
+    );
+CREATE TABLE IF NOT EXISTS level.voice_ignore (
+    guild_id    BIGINT NOT NULL,
+    target_id   BIGINT NOT NULL,
+    target_type TEXT   NOT NULL CHECK (target_type IN ('channel', 'category', 'role', 'user')),
+    mode        TEXT   NOT NULL DEFAULT 'ignore' CHECK (mode IN ('ignore', 'whitelist')),
+    PRIMARY KEY (guild_id, target_id, mode)
+);
+CREATE TABLE IF NOT EXISTS level.voice_multiplier (
+    guild_id    BIGINT        NOT NULL,
+    target_id   BIGINT        NOT NULL,
+    target_type TEXT          NOT NULL CHECK (target_type IN ('role', 'channel')),
+    multiplier  NUMERIC(5, 2) NOT NULL DEFAULT 1.0 CHECK (multiplier BETWEEN 0 AND 100),
+    PRIMARY KEY (guild_id, target_id)
+);
+CREATE TABLE IF NOT EXISTS level.member_card (
+    guild_id    BIGINT NOT NULL,
+    user_id     BIGINT NOT NULL,
+    template_id BIGINT,
+    PRIMARY KEY (guild_id, user_id)
+);
 CREATE TABLE IF NOT EXISTS statistics.daily_leaves (
     guild_id BIGINT NOT NULL,
     date DATE NOT NULL,
@@ -208,10 +299,51 @@ CREATE TABLE IF NOT EXISTS statistics.ignored_channels (
 );
 
 -- from slug 2026_07_20_voice_leveling_and_rank_cards.sql
+ALTER TABLE level.voice_config
+    ADD COLUMN IF NOT EXISTS min_members             INTEGER      NOT NULL DEFAULT 2,
+    ADD COLUMN IF NOT EXISTS xp_multiplier           NUMERIC(5, 2) NOT NULL DEFAULT 1.0,
+    ADD COLUMN IF NOT EXISTS bonus_xp                INTEGER      NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS min_session_seconds     INTEGER      NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS cooldown_seconds        INTEGER      NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS notification_channel_id BIGINT,
+    ADD COLUMN IF NOT EXISTS ignore_self_mute        BOOLEAN      NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS ignore_self_deaf        BOOLEAN      NOT NULL DEFAULT TRUE,
+    ADD COLUMN IF NOT EXISTS require_microphone      BOOLEAN      NOT NULL DEFAULT TRUE,
+    ADD COLUMN IF NOT EXISTS require_camera          BOOLEAN      NOT NULL DEFAULT FALSE;
+ALTER TABLE level.voice_active
+    ADD COLUMN IF NOT EXISTS joined_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    ADD COLUMN IF NOT EXISTS last_award_at TIMESTAMPTZ;
+CREATE TABLE IF NOT EXISTS level.voice_ignore (
+    guild_id    BIGINT NOT NULL,
+    target_id   BIGINT NOT NULL,
+    target_type TEXT   NOT NULL CHECK (target_type IN ('channel', 'category', 'role', 'user')),
+    mode        TEXT   NOT NULL DEFAULT 'ignore' CHECK (mode IN ('ignore', 'whitelist')),
+    PRIMARY KEY (guild_id, target_id, mode)
+);
+CREATE TABLE IF NOT EXISTS level.voice_multiplier (
+    guild_id    BIGINT        NOT NULL,
+    target_id   BIGINT        NOT NULL,
+    target_type TEXT          NOT NULL CHECK (target_type IN ('role', 'channel')),
+    multiplier  NUMERIC(5, 2) NOT NULL DEFAULT 1.0 CHECK (multiplier BETWEEN 0 AND 100),
+    PRIMARY KEY (guild_id, target_id)
+);
 ALTER TABLE level.config
     ADD COLUMN IF NOT EXISTS rank_card_template_id BIGINT;
+CREATE TABLE IF NOT EXISTS level.member_card (
+    guild_id    BIGINT NOT NULL,
+    user_id     BIGINT NOT NULL,
+    template_id BIGINT,
+    PRIMARY KEY (guild_id, user_id)
+);
+
+-- from slug 2026_07_21_voice_config_missing_columns.sql
+ALTER TABLE level.voice_config
+    ADD COLUMN IF NOT EXISTS ignore_afk_channel BOOLEAN NOT NULL DEFAULT TRUE,
+    ADD COLUMN IF NOT EXISTS ignore_streaming   BOOLEAN NOT NULL DEFAULT FALSE;
 
 -- from slug 2026_07_21_voice_xp_merge.sql
+ALTER TABLE level.voice_config
+    ADD COLUMN IF NOT EXISTS merge_xp BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE level.member
     ADD COLUMN IF NOT EXISTS voice_xp INTEGER NOT NULL DEFAULT 0,
     ADD COLUMN IF NOT EXISTS voice_level INTEGER NOT NULL DEFAULT 0,
@@ -228,6 +360,21 @@ CREATE TABLE IF NOT EXISTS statistics.ignored_users (
     user_id BIGINT NOT NULL,
     PRIMARY KEY (guild_id, user_id)
 );
+
+-- from slug 2026_07_24_voice_levelup_embed.sql
+ALTER TABLE level.voice_config
+    ADD COLUMN IF NOT EXISTS embed_code TEXT;
+
+-- from slug 2026_07_24_voice_reward_roles.sql
+CREATE TABLE IF NOT EXISTS level.voice_role (
+    guild_id   BIGINT  NOT NULL,
+    role_id    BIGINT  NOT NULL,
+    level      INTEGER NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (guild_id, role_id)
+);
+ALTER TABLE level.voice_config
+    ADD COLUMN IF NOT EXISTS stack_roles BOOLEAN NOT NULL DEFAULT TRUE;
 
 -- from slug 2026_07_25_voice_flush.sql
 ALTER TABLE statistics.voice_sessions
@@ -258,7 +405,12 @@ ALTER TABLE statistics.voice_sessions
     ADD COLUMN IF NOT EXISTS is_afk      BOOLEAN NOT NULL DEFAULT FALSE,
     ADD COLUMN IF NOT EXISTS is_locked   BOOLEAN NOT NULL DEFAULT FALSE;
 
+-- from slug 2026_08_24_level_reward_sticky.sql
+ALTER TABLE level.role ADD COLUMN IF NOT EXISTS sticky BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE level.voice_role ADD COLUMN IF NOT EXISTS sticky BOOLEAN NOT NULL DEFAULT FALSE;
+
 -- from slug 2026_08_24_streak_embed_code.sql
+ALTER TABLE statistics.streak_configs ADD COLUMN IF NOT EXISTS embed_code TEXT;
 ALTER TABLE statistics.streak_configs ADD COLUMN IF NOT EXISTS embed_code TEXT;
 
 -- Added by hand: slug never gave these two tables keys. member_channel_activity is

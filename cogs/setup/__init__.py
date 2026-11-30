@@ -10,6 +10,7 @@ Copyright (c) 2026 slug. Composed like slug's own Config cog
 """
 
 import asyncio
+from collections import defaultdict
 import logging
 
 import discord
@@ -28,6 +29,7 @@ from .listeners import (
     ButtonViewsMixin,
     GoodbyeListenerMixin,
     JoinDMListenerMixin,
+    LevelingListenerMixin,
     ListenersMixin,
     LogListenersMixin,
     StarboardListenersMixin,
@@ -60,6 +62,7 @@ from .modules.embed import EmbedMixin
 from .modules.giveaway import GiveawayMixin
 from .modules.goodbye import GoodbyeMixin
 from .modules.joindm import JoinDMMixin
+from .modules.level import LevelMixin
 from .modules.logging import LogMixin
 from .modules.pagination import PaginationMixin, PaginationView
 from .modules.reactionrole import ReactionRoleMixin
@@ -105,6 +108,7 @@ class Setup(
     GiveawayMixin,
     GoodbyeMixin,
     JoinDMMixin,
+    LevelMixin,
     LogMixin,
     PaginationMixin,
     ReactionRoleMixin,
@@ -130,6 +134,7 @@ class Setup(
     JoinDMListenerMixin,
     TagListenerMixin,
     BumpListenerMixin,
+    LevelingListenerMixin,
     MixinMeta,
     commands.Cog,
     metaclass=CompositeMetaClass,
@@ -143,6 +148,11 @@ class Setup(
         self._antibot_whitelist: dict[int, set[int]] = {}
         self._antibot_loaded = False
         self._antibot_queue: asyncio.Queue = asyncio.Queue()
+        # leveling (listeners/leveling.py)
+        self._cooldowns: dict[int, dict[int, float]] = {}
+        self._levelup_queues: dict[int, list] = defaultdict(list)
+        self._levelup_tasks: dict[int, asyncio.Task] = {}
+        self._role_semaphores: dict[int, asyncio.Semaphore] = {}
 
     async def cog_load(self) -> None:
         await super().cog_load()  # mixins chain their own startup (starboard, counters, ...)
@@ -159,6 +169,7 @@ class Setup(
         self.inactivity_task = asyncio.create_task(inactivity_check_loop(self.bot))
         self.ticket_timer_task = asyncio.create_task(self._ticket_timer_loop())
         self._panel_sync_task = asyncio.create_task(self._startup_sync_ticket_panels())
+        self._voice_level_tick.start()
         self.giveaway_task = asyncio.create_task(start_giveaway_loop(self.bot))
         self._boosterrole_sweep.start()
         self._timer_loop.start()
@@ -178,6 +189,7 @@ class Setup(
             self._timer_loop,
             self._customcommand_pagination_sweep,
             self.bump_reminder_loop,
+            self._voice_level_tick,
         ):
             loop.cancel()
         stop_auto_backup_loop()

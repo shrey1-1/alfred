@@ -12,6 +12,7 @@ from cogs.setup.listeners.stickymessage import StickymessageListenerMixin
 from cogs.setup.listeners.joindm import JoinDMListenerMixin
 from cogs.setup.listeners.tag import TagListenerMixin
 from cogs.setup.listeners.bump import BumpListenerMixin
+from cogs.setup.listeners.leveling import LevelingListenerMixin
 
 __all__ = [
     "AntiBotListenerMixin",
@@ -28,4 +29,5 @@ __all__ = [
     "JoinDMListenerMixin",
     "TagListenerMixin",
     "BumpListenerMixin",
+    "LevelingListenerMixin",
 ]
