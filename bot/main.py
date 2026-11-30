@@ -86,7 +86,13 @@ class Alfred(commands.Bot):
                 await self.load_extension(mod.name)
                 log.info("loaded %s", mod.name)
         await command_sync.record_changes(self)
-        try:  # new code's slash commands reach Discord without a manual `sync`
+        # In the background: a sync can take most of a minute, and the bot (anti-nuke
+        # included) must not stay offline that long after every update.
+        self._slash_sync_task = asyncio.create_task(self._sync_slash())
+
+    async def _sync_slash(self) -> None:
+        """New code's slash commands reach Discord without a manual `sync`."""
+        try:
             await command_sync.sync_slash(self)
         except discord.HTTPException:
             log.exception("slash command sync failed; run `sync` to retry")
