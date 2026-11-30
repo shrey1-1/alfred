@@ -22,10 +22,11 @@ SCHEMA_ERRORS = (
     asyncpg.UndefinedFunctionError,
     asyncpg.UndefinedObjectError,
     asyncpg.InvalidSchemaNameError,
+    asyncpg.InvalidColumnReferenceError,  # ON CONFLICT (...) with no matching unique key
 )
 
 DB_URL = os.environ.get("TEST_DATABASE_URL")
-ROOTS = ("cogs/modtools", "cogs/setup", "bot/slug")
+ROOTS = ("cogs/modtools", "cogs/setup", "cogs/security", "bot/slug")
 SQL = re.compile(
     r'"""\s*((?:SELECT|INSERT|UPDATE|DELETE|WITH)\b.*?)"""'
     r'|"((?:SELECT|INSERT|UPDATE|DELETE) [^"]+)"',
@@ -54,6 +55,10 @@ async def test_slug_queries_match_schema():
             for where, q in queries():
                 try:
                     await conn.prepare(q)
+                    if re.search(r"\bON\s+CONFLICT\b", q, re.I):
+                        # ON CONFLICT keys are only checked when planning; this plans
+                        # without running (Postgres 16+).
+                        await conn.execute(f"EXPLAIN (GENERIC_PLAN) {q}")
                 except SCHEMA_ERRORS as e:
                     failures.append(f"{where}: {type(e).__name__}: {e}")
                 except asyncpg.PostgresError:
@@ -61,3 +66,29 @@ async def test_slug_queries_match_schema():
     finally:
         await pool.close()
     assert not failures, "\n".join(failures)
+
+
+@pytest.mark.skipif(not DB_URL, reason="TEST_DATABASE_URL not set")
+async def test_every_table_has_a_key_and_ids_number_themselves():
+    """slug's baseline declares some tables without keys; later CREATE TABLE IF NOT
+    EXISTS can't add them. Without a key, ON CONFLICT DO NOTHING lets duplicates in."""
+    pool = await db.connect(DB_URL, 1, 2)
+    try:
+        await db.migrate(pool)
+        keyless = await pool.fetch(
+            """SELECT c.oid::regclass::text AS t FROM pg_class c
+               JOIN pg_namespace n ON n.oid = c.relnamespace
+               WHERE c.relkind = 'r' AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+                 AND NOT EXISTS (SELECT 1 FROM pg_index i
+                                 WHERE i.indrelid = c.oid AND i.indisunique)"""
+        )
+        no_default = await pool.fetch(
+            """SELECT table_schema || '.' || table_name AS t FROM information_schema.columns
+               WHERE column_name = 'id' AND is_nullable = 'NO' AND column_default IS NULL
+                 AND is_identity = 'NO'
+                 AND table_schema NOT IN ('pg_catalog', 'information_schema')"""
+        )
+    finally:
+        await pool.close()
+    assert not keyless, f"tables without a primary/unique key: {[r['t'] for r in keyless]}"
+    assert not no_default, f"id columns with no default: {[r['t'] for r in no_default]}"
