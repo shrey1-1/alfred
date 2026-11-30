@@ -443,3 +443,40 @@ def test_selftest_only_picks_what_has_not_passed():
     assert (["alias add x ping"], ["alias remove x"]) in again
     # nothing passed yet (or `selftest all`): everything runs
     assert untested(cmds, scenarios, set()) == (cmds, scenarios)
+
+
+def test_command_changes_are_tracked_between_versions():
+    from bot.command_sync import diff_commands
+
+    assert diff_commands(None, ["ping"]) == ([], [])  # first start: nothing is "new"
+    assert diff_commands(["ping", "old"], ["ping", "ticket", "apply"]) == (
+        ["apply", "ticket"],
+        ["old"],
+    )
+    assert diff_commands(["ping"], ["ping"]) == ([], [])
+
+
+async def test_slash_fingerprint_changes_only_when_slash_commands_do(monkeypatch):
+    import pkgutil
+
+    import discord
+
+    import cogs
+    from bot.command_sync import slash_fingerprint
+    from bot.main import Alfred
+
+    monkeypatch.setenv("DISCORD_TOKEN", "t")
+    monkeypatch.setenv("POSTGRES_PASSWORD", "p")
+    bot = Alfred(config.load())
+    for mod in pkgutil.iter_modules(cogs.__path__, "cogs."):
+        await bot.load_extension(mod.name)
+    before = slash_fingerprint(bot)
+    assert slash_fingerprint(bot) == before  # stable, so restarts don't re-sync
+
+    @discord.app_commands.command(name="zz-test", description="x")
+    async def zz(interaction):
+        pass
+
+    bot.tree.add_command(zz)
+    assert slash_fingerprint(bot) != before
+    await bot.close()

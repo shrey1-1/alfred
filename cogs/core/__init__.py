@@ -2,12 +2,13 @@
 
 import platform
 import time
+from datetime import datetime
 
 import discord
 from discord import app_commands
 from discord.ext import commands
 
-from bot import squall
+from bot import command_sync, squall
 
 from .help import send_help
 from .selftest import selftest
@@ -122,13 +123,45 @@ class Core(commands.Cog):
     @commands.command(hidden=True)
     @commands.is_owner()
     async def sync(self, ctx: commands.Context, scope: str = "global"):
-        """Sync slash commands: 'global' (can take an hour) or 'here' (this server, instant)."""
+        """Sync slash commands now and show which commands this version added or removed.
+        The bot already syncs by itself when it starts with changed slash commands.
+        'here' also removes this server's old per-server copies (they listed commands twice)."""
         if scope == "here" and ctx.guild:
-            self.bot.tree.copy_global_to(guild=ctx.guild)
-            synced = await self.bot.tree.sync(guild=ctx.guild)
+            self.bot.tree.clear_commands(guild=ctx.guild)
+            await self.bot.tree.sync(guild=ctx.guild)
+        count = await command_sync.sync_slash(self.bot, force=True)
+        slash = {c.qualified_name for c in self.bot.tree.walk_commands()}
+        p = ctx.clean_prefix
+
+        def names(items: list[str]) -> str:
+            text = ", ".join(f"`/{n}`" if n in slash else f"`{p}{n}`" for n in items)
+            return text if len(text) <= 1024 else text[:1000] + f" … ({len(items)} in all)"
+
+        e = discord.Embed(
+            title="Commands synced",
+            description=f"{count} slash commands are live. Press Ctrl+R in Discord if the "
+            "`/` menu hasn't updated.",
+            color=discord.Color.green(),
+        )
+        changes = await command_sync.last_changes(self.bot)
+        if changes:
+            e.add_field(
+                name=f"Added ({len(changes['added'])})",
+                value=names(changes["added"]) or "none",
+                inline=False,
+            )
+            e.add_field(
+                name=f"Removed ({len(changes['removed'])})",
+                value=names(changes["removed"]) or "none",
+                inline=False,
+            )
+            e.set_footer(text="Changes in the version running since")
+            e.timestamp = datetime.fromisoformat(changes["at"])
         else:
-            synced = await self.bot.tree.sync()
-        await ctx.send(f"Synced {len(synced)} commands ({scope}).")
+            e.add_field(
+                name="Changes", value="None recorded yet: they're tracked from the next update on."
+            )
+        await ctx.send(embed=e)
 
     # --- logs -----------------------------------------------------------
 

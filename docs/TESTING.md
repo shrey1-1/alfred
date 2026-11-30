@@ -41,6 +41,8 @@ Log tip: `docker compose logs --since 10m bot | grep -E "ERROR|Traceback"` shows
 - [ ] Remove your Administrator role: `ping` with no prefix stops working; a non-admin can't run `?noprefix` → same
 - [ ] With `ERROR_LOG_CHANNEL_ID` set, any "Reference: `abc123`" reply also appears in that channel and in `docker compose logs bot | grep abc123` → `bot/errors.py`
 
+- [ ] After a rebuild with new slash commands, they appear in the `/` menu without running `?sync` (Ctrl+R in Discord); `docker compose logs bot | grep synced` shows it. `?sync here` lists the commands this version added and removed, and every command shows only once in `/` → `bot/command_sync.py`, `cogs/core/__init__.py` `sync` · `bot_state`
+
 ## Phase 1: Moderation (core tested 2026-11-29)
 - [x] Cases, mod log, warn/kick/ban/timeout, hierarchy refusals, lockdown, jail → `cogs/moderation/__init__.py`, `cases.py` · `cases`
 - [ ] `?purge 10` → 10 messages gone, reply shows the count → `cogs/moderation/__init__.py` `purge`

@@ -10,7 +10,7 @@ import discord
 from discord.ext import commands
 
 import cogs
-from bot import config, db, errors, net, squall
+from bot import command_sync, config, db, errors, net, squall
 from bot.context import Context, LockSettings
 from bot.slug.memstore import MemoryRedis, RateLimiter
 
@@ -85,6 +85,11 @@ class Alfred(commands.Bot):
             if mod.ispkg:
                 await self.load_extension(mod.name)
                 log.info("loaded %s", mod.name)
+        await command_sync.record_changes(self)
+        try:  # new code's slash commands reach Discord without a manual `sync`
+            await command_sync.sync_slash(self)
+        except discord.HTTPException:
+            log.exception("slash command sync failed; run `sync` to retry")
 
     async def get_context(self, origin, *, cls=Context):
         ctx = await super().get_context(origin, cls=cls)
