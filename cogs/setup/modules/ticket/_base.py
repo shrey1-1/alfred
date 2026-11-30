@@ -56,6 +56,36 @@ async def _enrich_dropdown_descriptions(bot, dropdowns) -> None:
 
 
 class BaseTicketMixin(MixinMeta):
+    async def _access_change_problem(
+        self, ctx: Context, target: discord.Member | discord.Role, *, removing: bool
+    ) -> str | None:
+        """Why `ticket allow/unallow` must refuse `target` (a locale key), or None.
+
+        slug let a ticket's owner add whole roles (even @everyone) to their ticket and
+        remove Alfred or staff from it. Owners may now only add or remove people.
+        """
+        if target == ctx.guild.default_role or target == ctx.guild.me:
+            return "config.ticket.access_target_refused"
+        ticket = await get_ticket(self.bot, ctx.channel.id)
+        topic_id = ticket.get("topic_id") if ticket else None
+        staff = await is_ticket_support(self.bot, ctx.guild, ctx.author, topic_id)
+        if not staff and (isinstance(target, discord.Role) or target.bot):
+            return "config.ticket.access_staff_only"
+        if removing and isinstance(target, discord.Role):
+            config = await self.bot.db.fetchrow(
+                "SELECT support_role_ids FROM tickets.config WHERE guild_id = $1", ctx.guild.id
+            )
+            support_ids = set(config["support_role_ids"] or []) if config else set()
+            if topic_id:
+                rows = await self.bot.db.fetch(
+                    "SELECT role_id FROM tickets.topic_support_roles WHERE topic_id = $1",
+                    topic_id,
+                )
+                support_ids.update(r["role_id"] for r in rows)
+            if target.id in support_ids:
+                return "config.ticket.access_target_refused"
+        return None
+
     def _register_ticket_panel_ipc(self) -> None:
         if not hasattr(self.bot, "ipc") or self.bot.ipc is None:
             return
@@ -347,6 +377,8 @@ class BaseTicketMixin(MixinMeta):
     ):
         from cogs.setup.tickets.utils import participant_overwrite
 
+        if problem := await self._access_change_problem(ctx, target, removing=False):
+            return await ctx.warn(await ctx.tr(problem, target=target.mention))
         try:
             await ctx.channel.set_permissions(
                 target,
@@ -429,6 +461,8 @@ class BaseTicketMixin(MixinMeta):
         ticket = await get_ticket(self.bot, ctx.channel.id)
         if ticket and isinstance(target, discord.Member) and target.id == ticket["user_id"]:
             return await ctx.warn(await ctx.tr("config.ticket.cannot_remove_owner"))
+        if problem := await self._access_change_problem(ctx, target, removing=True):
+            return await ctx.warn(await ctx.tr(problem, target=target.mention))
         try:
             await ctx.channel.set_permissions(target, overwrite=None)
         except discord.HTTPException as e:

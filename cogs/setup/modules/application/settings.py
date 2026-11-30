@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from cogs.setup.modules._header import *
-from cogs.setup.modules.application._base import RESUBMIT_MODES
+from cogs.setup.modules.application._base import RESUBMIT_MODES, role_grant_problem
 from cogs.setup.modules.application.commands import ApplicationCommandsMixin
 from cogs.setup.modules.application.views import render_form_message
 
@@ -60,6 +60,8 @@ class ApplicationSettingsMixin(ApplicationCommandsMixin):
         form = await self._app_form(ctx.guild.id, name)
         if not form:
             return await ctx.warn(await ctx.tr("config.application.not_found", name=name))
+        if problem := role_grant_problem(role, ctx.author):
+            return await ctx.warn(await ctx.tr(problem, role=role.mention))
         await self.bot.db.execute(
             "UPDATE applications.forms SET role_id = $1 WHERE id = $2",
             role.id,

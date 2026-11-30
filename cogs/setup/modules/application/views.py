@@ -11,6 +11,7 @@ from discord import ui, CheckboxGroupOption, RadioGroupOption, SelectOption, Tex
 
 from bot.slug.compat import resolve_locale, tr
 from bot.slug.compat import COLORS
+from cogs.setup.modules.application._base import role_grant_problem
 from cogs.setup.modules.application._base import (
     load_config,
     load_responses,
@@ -734,9 +735,11 @@ class ApplicationDecision(
                 ephemeral=True,
             )
 
+        # Scoped to this server: the id comes from the button, so never trust it alone.
         sub = await bot.db.fetchrow(
-            "SELECT * FROM applications.submissions WHERE id = $1",
+            "SELECT * FROM applications.submissions WHERE id = $1 AND guild_id = $2",
             self.submission_id,
+            interaction.guild.id,
         )
         if not sub:
             return await interaction.response.send_message(
@@ -752,8 +755,9 @@ class ApplicationDecision(
             )
 
         form = await bot.db.fetchrow(
-            "SELECT * FROM applications.forms WHERE id = $1",
+            "SELECT * FROM applications.forms WHERE id = $1 AND guild_id = $2",
             sub["form_id"],
+            interaction.guild.id,
         )
         approved = self.action == "approve"
         member = interaction.guild.get_member(sub["user_id"])
@@ -763,22 +767,27 @@ class ApplicationDecision(
             except discord.HTTPException:
                 member = None
 
+        granted_role = None  # only what was actually given; the DM says so
         if approved and form and form["role_id"] and member:
             role = interaction.guild.get_role(form["role_id"])
-            if role:
+            # Checked again here: the role's permissions may have changed since it was set.
+            if role and not role_grant_problem(role, interaction.user):
                 try:
                     await member.add_roles(
                         role,
                         reason=f"Application approved by {interaction.user}",
                     )
+                    granted_role = role
                 except discord.HTTPException:
                     pass
 
         await bot.db.execute(
-            "UPDATE applications.submissions SET status = $1, reviewer_id = $2, decided_at = NOW() WHERE id = $3",
+            "UPDATE applications.submissions SET status = $1, reviewer_id = $2, decided_at = NOW()"
+            " WHERE id = $3 AND guild_id = $4",
             "approved" if approved else "rejected",
             interaction.user.id,
             self.submission_id,
+            interaction.guild.id,
         )
 
         responses = load_responses(sub["responses"])
@@ -807,13 +816,12 @@ class ApplicationDecision(
         if member:
             try:
                 msg_content = ""
-                if approved and form and form["role_id"]:
-                    role = interaction.guild.get_role(form["role_id"])
+                if approved and granted_role:
                     msg_content = await tr(
                         "config.application.review.dm_approved",
                         locale=locale,
                         form=form["name"],
-                        role=role.name if role else form["name"],
+                        role=granted_role.name,
                     )
                 elif approved:
                     msg_content = await tr(

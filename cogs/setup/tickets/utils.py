@@ -598,6 +598,18 @@ async def _create_ticket_locked(
     locale = await resolve_locale(bot, user_id=user.id, guild_id=guild.id)
     if not config or not config["enabled"]:
         return None, await tr("cogs.tickets.create.disabled", locale=locale)
+    if topic_record is not None:
+        # slug never checked these, so a stale panel or a disabled, closed or
+        # role-restricted topic still opened tickets. Every open path comes through here.
+        topic = dict(topic_record)
+        if (
+            topic.get("guild_id") != guild.id
+            or topic.get("disabled")
+            or topic.get("status", "open") != "open"
+        ):
+            return None, await tr("cogs.tickets.create.topic_unavailable", locale=locale)
+        if not await check_required_roles(bot, user, topic):
+            return None, await tr("cogs.tickets.create.missing_roles", locale=locale)
 
     panel_row = None
     if panel_id:

@@ -380,3 +380,44 @@ def test_every_translation_key_used_exists():
         if key not in strings
     )
     assert not missing, "keys missing from locales/en.json:\n" + "\n".join(missing)
+
+
+def test_applications_refuse_to_hand_out_powerful_roles():
+    """slug let applications give out any role, Administrator included."""
+    import functools
+
+    from cogs.setup.modules.application._base import role_grant_problem
+
+    @functools.total_ordering
+    class Role:
+        def __init__(self, pos, perms=(), default=False, managed=False, assignable=True):
+            self.position, self.managed = pos, managed
+            self.permissions = [(p, True) for p in perms]
+            self._default, self._assignable = default, assignable
+
+        def is_default(self):
+            return self._default
+
+        def is_assignable(self):
+            return self._assignable
+
+        def __eq__(self, other):
+            return self.position == other.position
+
+        def __lt__(self, other):
+            return self.position < other.position
+
+    class Member:
+        def __init__(self, top, owner=False):
+            self.id, self.top_role = (1 if owner else 2), top
+            self.guild = type("G", (), {"owner_id": 1})()
+
+    mod = Member(Role(10))
+    assert role_grant_problem(Role(5), mod) is None
+    assert role_grant_problem(Role(5, ["administrator"]), mod).endswith("role_dangerous")
+    assert role_grant_problem(Role(5, ["manage_roles"]), mod).endswith("role_dangerous")
+    assert role_grant_problem(Role(10), mod).endswith("role_above_you")
+    assert role_grant_problem(Role(10), Member(Role(1), owner=True)) is None
+    assert role_grant_problem(Role(5, managed=True), mod).endswith("role_unassignable")
+    assert role_grant_problem(Role(5, assignable=False), mod).endswith("role_unassignable")
+    assert role_grant_problem(Role(0, default=True), mod).endswith("role_unassignable")
