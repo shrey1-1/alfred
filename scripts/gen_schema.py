@@ -62,6 +62,31 @@ for f in files:
 print("missing", sorted(need - created), "statements", len(keep), file=sys.stderr)
 
 
+def is_create(st):
+    return re.match(r"(?i)\s*create\s+table", st) is not None
+
+
+def has_key(st):
+    return re.search(r"(?i)\b(primary\s+key|unique)\b", st) is not None
+
+
+# slug's baseline declares some tables without their keys (its sequences are never
+# attached either); the later slug migration that has the keyed CREATE would then be
+# skipped by IF NOT EXISTS. Drop the keyless CREATE so the keyed one runs instead.
+for t in sorted(created):
+    idx = [i for i, (_, st) in enumerate(keep) if target(st) == t and is_create(st)]
+    if len(idx) < 2 or has_key(keep[idx[0]][1]):
+        continue
+    later = next((i for i in idx[1:] if has_key(keep[i][1])), None)
+    if later is None:
+        continue
+    between = [st for _, st in keep[idx[0] + 1 : later] if target(st) == t]
+    if between:
+        sys.exit(f"{t}: statements use it before its keyed CREATE; fix by hand")
+    print(f"{t}: using the keyed CREATE from {keep[later][0]}", file=sys.stderr)
+    del keep[idx[0]]
+
+
 def fix(st):
     st = re.sub(
         r"(?m)^(\s+\w+) ARRAY( NOT NULL)? DEFAULT '\{\}'::text\[\]",
