@@ -199,6 +199,9 @@ NEVER_RUN = {
     "role add", "role remove", "role all", "role humans", "role bots", "nickname",
     "lockdown all", "unlockdown all", "backup", "extraowner", "guardian", "panicmode",
 }  # fmt: skip
+SECURITY_ROOTS = {"antinuke", "antiraid", "filter", "restrictcommand", "disable", "guardian"}
+ROLE_GRANTING_ROOTS = {"autorole", "reactionrole", "buttonrole", "vanity", "tag", "boosterrole"}
+READ_ONLY = {"history", "warnings"}  # commands with arguments that only display things
 
 
 async def test_selftest_full_scenarios_are_real_and_safe(monkeypatch):
@@ -215,7 +218,7 @@ async def test_selftest_full_scenarios_are_real_and_safe(monkeypatch):
     for mod in pkgutil.iter_modules(cogs.__path__, "cogs."):
         await bot.load_extension(mod.name)
 
-    fields = {"ch": "<#1>", "role": "<@&2>", "msg": "https://x/3", "me": "<@4>"}
+    fields = {"ch": "<#1>", "role": "<@&2>", "secrole": "<@&5>", "msg": "https://x/3", "me": "<@4>"}
     for steps, undo in SCENARIOS:
         for line in steps + undo:
             cmd = resolve(bot, line)
@@ -224,9 +227,21 @@ async def test_selftest_full_scenarios_are_real_and_safe(monkeypatch):
             bad = {n for n in NEVER_RUN if name == n or name.startswith(n + " ")}
             assert not bad, f"{line!r} runs {name}, which selftest must never run"
             text = fill(line, fields)
-            assert "{ch}" not in text and "{role}" not in text and "{me}" not in text
+            assert not {"{ch}", "{role}", "{secrole}", "{me}"} & set(text.split())
             # anything that takes a member must point at the owner, never someone else
-            assert "@" not in text.replace("<@4>", "").replace("<@&2>", "") or "embed" in text
+            rest = text.replace("<@4>", "").replace("<@&2>", "").replace("<@&5>", "")
+            assert "@" not in rest or "embed" in text
+            # security powers only ever go to {secrole}, which nothing hands to members
+            if name.split()[0] in SECURITY_ROOTS:
+                assert "{role}" not in line, f"{line!r} gives the assignable role security powers"
+            if name.split()[0] in ROLE_GRANTING_ROOTS:
+                assert "{secrole}" not in line, f"{line!r} could hand the security role out"
+        if not undo:  # nothing to restore, so every line must be read-only or sandbox-only
+            for line in steps:
+                sandbox_only = any(p in line for p in ("{ch}", "{role}", "{secrole}"))
+                assert sandbox_only or resolve(bot, line).qualified_name in READ_ONLY, (
+                    f"{line!r} has no undo but may change server settings"
+                )
     # the cleanup deletes by name prefix, so temp roles must share it
     assert all(SANDBOX in line for s, u in SCENARIOS for line in s + u if "role create" in line)
 

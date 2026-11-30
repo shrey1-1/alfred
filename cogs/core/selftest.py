@@ -29,13 +29,16 @@ TIMEOUT = 20
 SANDBOX = "alfred-selftest"
 EMOJI = "🧪"
 
-# (steps, undo). Placeholders: {ch} sandbox channel, {role} sandbox role,
-# {msg} link to a message in the sandbox, {me} the owner running the test.
+# (steps, undo). Placeholders: {ch} sandbox channel, {msg} link to a message in it,
+# {me} the owner running the test, {role} a role that features may hand to members
+# (autorole, rewards, reaction roles), {secrole} a second role that is never given to
+# anyone and is the only one given security powers (antinuke staff, command access), so a
+# member who picks up {role} mid-test never gains privileges.
 # Keys are the sandbox or "alfredst*" names, so existing settings are never overwritten.
 # Steps that fail are reported; undo still runs. tests/test_core.py checks this list.
 SCENARIOS: list[tuple[list[str], list[str]]] = [
     # read-only commands that need an argument
-    (["history {me}", "warnings {me}", "welcome view {ch}", "filter snipe delete"], []),
+    (["history {me}", "warnings {me}", "welcome view {ch}"], []),
     (["boost test {ch}", "goodbye test {ch}"], []),
     # server setup
     (["alias add alfredst ping", "alias view alfredst", "alias list"], ["alias remove alfredst"]),
@@ -47,8 +50,8 @@ SCENARIOS: list[tuple[list[str], list[str]]] = [
     (["botonly add {ch}", "botonly list"], ["botonly remove {ch}"]),
     (["disable commands add invite"], ["disable commands remove invite"]),
     (
-        ["restrictcommand add invite {role}", "restrictcommand list"],
-        ["restrictcommand remove invite {role}"],
+        ["restrictcommand add invite {secrole}", "restrictcommand list"],
+        ["restrictcommand remove invite {secrole}"],
     ),  # fmt: skip
     (["logging ignore add {ch}", "logging ignore list"], ["logging ignore remove {ch}"]),
     (
@@ -75,10 +78,13 @@ SCENARIOS: list[tuple[list[str], list[str]]] = [
     (["vanity reward add {role}"], ["vanity reward remove {role}"]),
     # security
     (["filter add alfredstword", "filter list"], ["filter remove alfredstword"]),
-    (["antinuke staff add {role}", "antinuke staff list"], ["antinuke staff remove {role}"]),
     (
-        ["antinuke rolelock add {role}", "antinuke rolelock list"],
-        ["antinuke rolelock remove {role}"],
+        ["antinuke staff add {secrole}", "antinuke staff list"],
+        ["antinuke staff remove {secrole}"],
+    ),  # fmt: skip
+    (
+        ["antinuke rolelock add {secrole}", "antinuke rolelock list"],
+        ["antinuke rolelock remove {secrole}"],
     ),  # fmt: skip
     # role and channel tools, on the sandbox only
     (["role color {role} #FF8800", "role hoist {role}", "role mentionable {role}"], []),
@@ -156,8 +162,9 @@ async def _make_sandbox(ctx: commands.Context):
     reason = f"self-test by {ctx.author}"
     channel = await guild.create_text_channel(SANDBOX, overwrites=overwrites, reason=reason)
     role = await guild.create_role(name=SANDBOX, reason=reason)
+    secrole = await guild.create_role(name=f"{SANDBOX}-sec", reason=reason)  # never assigned
     message = await channel.send("Self-test message. This channel is deleted when the test ends.")
-    return channel, role, message
+    return channel, role, secrole, message
 
 
 async def _remove_sandbox(guild: discord.Guild) -> list[str]:
@@ -174,7 +181,7 @@ async def _remove_sandbox(guild: discord.Guild) -> list[str]:
 
 
 def fill(line: str, fields: dict[str, str]) -> str:
-    """Swap {ch}/{role}/{msg}/{me}; TagScript like {embed}$v{title: x} is left alone."""
+    """Swap {ch}/{role}/{secrole}/{msg}/{me}; TagScript like {embed}$v{title: x} is left alone."""
     for key, value in fields.items():
         line = line.replace("{" + key + "}", value)
     return line
@@ -191,7 +198,7 @@ async def selftest(ctx: commands.Context, full: bool = False) -> None:
         steps = sum(len(s) + len(u) for s, u in SCENARIOS)
         intro = (
             f"Running {len(cmds)} read-only commands, then {steps} commands against a private "
-            f"`#{SANDBOX}` channel and `@{SANDBOX}` role that are deleted afterwards. "
+            f"`#{SANDBOX}` channel and two `@{SANDBOX}` roles that are deleted afterwards. "
             "No member is targeted. Expect a burst of messages; the report comes last."
         )
     else:
@@ -207,15 +214,17 @@ async def selftest(ctx: commands.Context, full: bool = False) -> None:
 
     if full:
         try:
-            channel, role, message = await _make_sandbox(ctx)
+            channel, role, secrole, message = await _make_sandbox(ctx)
         except discord.HTTPException as e:
             results["failed"].append(
                 f"sandbox — couldn't create it ({e}); needs Manage Channels and Manage Roles"
             )
+            results["failed"] += await _remove_sandbox(ctx.guild)  # whatever was half-made
         else:
             fields = {
                 "ch": channel.mention,
                 "role": role.mention,
+                "secrole": secrole.mention,
                 "msg": message.jump_url,
                 "me": ctx.author.mention,
             }
