@@ -12,6 +12,7 @@ import asyncio
 import io
 import logging
 import re
+import unicodedata
 from functools import lru_cache
 from urllib.parse import urlsplit
 
@@ -36,16 +37,51 @@ MAX_IMAGE_BYTES = 4 * 1024 * 1024
 # --- helpers ---------------------------------------------------------------
 
 
-@lru_cache(maxsize=32)
-def font(size: int) -> ImageFont.FreeTypeFont:
-    return ImageFont.load_default(size=size)  # bundled with Pillow; no system fonts needed
+# DejaVu Sans (Debian's fonts-dejavu-core, installed in the Dockerfile; Arch path for
+# local runs). Pillow's own font is the fallback; it lacks accents, so they'd be dropped.
+FONT_DIRS = ("/usr/share/fonts/truetype/dejavu", "/usr/share/fonts/TTF")
+
+
+@lru_cache(maxsize=64)
+def font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
+    name = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
+    for folder in FONT_DIRS:
+        try:
+            return ImageFont.truetype(f"{folder}/{name}", size)
+        except OSError:
+            continue
+    return ImageFont.load_default(size=size)
+
+
+def _glyph(ch: str) -> bytes:
+    im = Image.new("L", (40, 40))
+    ImageDraw.Draw(im).text((4, 4), ch, font=font(20), fill=255)
+    return im.tobytes()
+
+
+@lru_cache(maxsize=1)
+def _missing_glyph() -> bytes:
+    return _glyph("\U0010fffd")  # never assigned, so the font draws its "missing" box
+
+
+@lru_cache(maxsize=4096)
+def drawable(ch: str) -> bool:
+    """Whether Pillow's built-in font has `ch` (it has no emoji; they'd show as boxes)."""
+    if ord(ch) < 128:
+        return True
+    if unicodedata.category(ch) in ("Cf", "Mn", "Sk"):  # joiners, variation selectors, skin tones
+        return False
+    return _glyph(ch) != _missing_glyph()
 
 
 def plain(value) -> str:
-    """slug's payloads carry a little HTML (<strong>); images just need the text.
-    Pillow's built-in font has no "•" or "…", so those become "·" and "..."."""
+    """The text an image can show: slug's bits of HTML (<strong>) removed, "•" and "…"
+    swapped for "·" and "..." (the font lacks them), and emoji or any other character
+    the font can't draw dropped rather than drawn as a box."""
     text = re.sub(r"<[^>]+>", "", str(value if value is not None else ""))
-    return text.replace("•", "·").replace("…", "...")
+    text = text.replace("•", "·").replace("…", "...")
+    text = "".join(ch for ch in text if drawable(ch))
+    return re.sub(r"\s{2,}", " ", text).strip()
 
 
 def short(n: float) -> str:
@@ -62,12 +98,12 @@ def color(value, default):
     return default
 
 
-def fit(draw: ImageDraw.ImageDraw, text: str, size: int, width: int) -> str:
+def fit(draw: ImageDraw.ImageDraw, text: str, size: int, width: int, bold: bool = False) -> str:
     """Shorten `text` with an ellipsis until it fits in `width` pixels."""
-    text = plain(text)
-    if draw.textlength(text, font=font(size)) <= width:
+    text, f = plain(text), font(size, bold)
+    if draw.textlength(text, font=f) <= width:
         return text
-    while text and draw.textlength(text + "...", font=font(size)) > width:
+    while text and draw.textlength(text + "...", font=f) > width:
         text = text[:-1]
     return text + "..."
 
@@ -103,7 +139,7 @@ def circle(img: Image.Image | None, size: int, letter: str = "?") -> Image.Image
         d = ImageDraw.Draw(fill)
         d.text(
             (size / 2, size / 2),
-            (letter or "?")[:1].upper(),
+            (plain(letter) or "?")[:1].upper(),  # an emoji-only name gets "?"
             font=font(size // 2),
             fill=TEXT,
             anchor="mm",
@@ -349,6 +385,139 @@ def activity(payload: dict, icon, *, user: bool) -> bytes:
     return png(im)
 
 
+def _banner(im: Image.Image, height: int, left, right) -> None:
+    """Horizontal gradient across the top of the card."""
+    draw = ImageDraw.Draw(im)
+    w = im.width
+    for x in range(w):
+        t = x / max(w - 1, 1)
+        draw.line(
+            (x, 0, x, height),
+            fill=tuple(int(a + (b - a) * t) for a, b in zip(left, right, strict=True)),
+        )
+
+
+def sparkline(im: Image.Image, box, values, line_color) -> None:
+    """Small filled line chart without axes, for stat cards."""
+    x0, y0, x1, y1 = box
+    values = [float(v or 0) for v in values or []]
+    draw = ImageDraw.Draw(im)
+    if len(values) < 2 or not any(values):
+        draw.line((x0, y1, x1, y1), fill=GRID, width=2)
+        return
+    top = max(values)
+    step = (x1 - x0) / (len(values) - 1)
+    pts = [(x0 + i * step, y1 - (y1 - y0) * v / top) for i, v in enumerate(values)]
+    layer = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    ImageDraw.Draw(layer).polygon([(x0, y1), *pts, (x1, y1)], fill=line_color + (60,))
+    im.alpha_composite(layer)
+    draw.line(pts, fill=line_color, width=3, joint="curve")
+    x, y = pts[-1]
+    draw.ellipse((x - 5, y - 5, x + 5, y + 5), fill=line_color)
+
+
+def _pill(draw, right: int, y: int, label: str, value: str, tint) -> int:
+    """A rounded badge ending at x=`right`; returns its left edge."""
+    text_w = draw.textlength(label, font=font(13)) + draw.textlength(value, font=font(18, True))
+    left = int(right - text_w - 44)
+    draw.rounded_rectangle((left, y, right, y + 36), 18, fill=CARD)
+    draw.text((left + 16, y + 18), label, font=font(13), fill=MUTED, anchor="lm")
+    draw.text((right - 16, y + 18), value, font=font(18, True), fill=tint, anchor="rm")
+    return left
+
+
+def user_card(payload: dict, avatar) -> bytes:
+    """Profile-style card for ?user / ?me: banner, avatar, ranks, stat cards, top channels."""
+    w, h = 1000, 660
+    im = Image.new("RGBA", (w, h), BG + (255,))
+    _banner(im, 140, ACCENT, (36, 40, 110))
+    draw = ImageDraw.Draw(im)
+
+    name = plain(payload.get("global_name")) or plain(payload.get("username")) or "Member"
+    ring = Image.new("RGBA", (148, 148), (0, 0, 0, 0))
+    ImageDraw.Draw(ring).ellipse((0, 0, 147, 147), fill=BG + (255,))
+    im.alpha_composite(ring, (36, 70))
+    im.alpha_composite(circle(avatar, 136, name), (42, 76))
+    draw.text(
+        (200, 176), fit(draw, name, 34, 420, bold=True), font=font(34, True), fill=TEXT, anchor="ls"
+    )
+    draw.text(
+        (200, 206),
+        fit(draw, "@" + plain(payload.get("username")), 18, 420),
+        font=font(18),
+        fill=MUTED,
+        anchor="ls",
+    )
+
+    right = w - 40
+    for label, key in (("VOICE RANK", "voice_rank"), ("MESSAGE RANK", "msg_rank")):
+        rank = plain(payload.get(key)) or "?"
+        tint = MEDALS.get(int(rank), TEXT) if rank.isdigit() else TEXT
+        right = _pill(draw, right, 156, label + "  ", f"#{rank}", tint) - 12
+
+    joined, created = (
+        plain(payload.get("joined_on")) or "?",
+        plain(payload.get("created_on")) or "?",
+    )
+    draw.text(
+        (40, 254),
+        f"Joined the server {joined}   ·   Account created {created}",
+        font=font(15),
+        fill=MUTED,
+        anchor="lm",
+    )
+
+    cards = (
+        ("MESSAGES", payload.get("messages") or {}, payload.get("message_chart"), SERIES[0]),
+        ("VOICE", payload.get("voice") or {}, payload.get("voice_chart"), SERIES[1]),
+    )
+    for i, (label, vals, series, tint) in enumerate(cards):
+        x0, y0 = 40 + i * 470, 284
+        x1, y1 = x0 + 450, y0 + 180
+        draw.rounded_rectangle((x0, y0, x1, y1), 18, fill=CARD)
+        draw.text((x0 + 24, y0 + 30), label, font=font(13, True), fill=MUTED, anchor="lm")
+        draw.text(
+            (x0 + 24, y0 + 78),
+            plain(vals.get("d7", "0")),
+            font=font(40, True),
+            fill=TEXT,
+            anchor="lm",
+        )
+        draw.text((x0 + 24, y0 + 114), "last 7 days", font=font(13), fill=MUTED, anchor="lm")
+        sub = f"today {plain(vals.get('d1', '0'))}   ·   14 days {plain(vals.get('d14', '0'))}"
+        draw.text((x0 + 24, y0 + 150), sub, font=font(14), fill=MUTED, anchor="lm")
+        sparkline(im, (x0 + 230, y0 + 40, x1 - 24, y1 - 40), series, tint)
+        draw = ImageDraw.Draw(im)
+
+    draw.text((40, 500), "TOP CHANNELS", font=font(13, True), fill=MUTED, anchor="lm")
+    channels = (payload.get("top_channels") or [])[:3]
+    if not channels:
+        draw.text((40, 540), "No activity yet", font=font(16), fill=MUTED, anchor="lm")
+    for i, ch in enumerate(channels):
+        x0 = 40 + i * 310
+        draw.rounded_rectangle((x0, 520, x0 + 296, 600), 16, fill=CARD)
+        draw.text(
+            (x0 + 22, 560),
+            f"#{i + 1}",
+            font=font(20, True),
+            fill=MEDALS.get(i + 1, MUTED),
+            anchor="lm",
+        )
+        kind = "voice" if ch.get("is_voice") else "#"
+        label = plain(ch.get("name")) or "unknown"
+        label = f"{label} (voice)" if kind == "voice" else f"#{label}"
+        draw.text((x0 + 66, 546), fit(draw, label, 17, 210), font=font(17), fill=TEXT, anchor="lm")
+        draw.text(
+            (x0 + 66, 574),
+            fit(draw, ch.get("value", ""), 14, 210),
+            font=font(14),
+            fill=MUTED,
+            anchor="lm",
+        )
+    draw.text((w - 40, h - 26), "Alfred · activity", font=font(12), fill=GRID, anchor="rm")
+    return png(im)
+
+
 # --- what slug's call sites ask for ----------------------------------------------
 
 
@@ -360,10 +529,12 @@ async def render(endpoint: str, payload: dict) -> bytes:
             *(fetch_image(u.get("avatar_url")) for u in p.get("users") or [])
         )
         return await asyncio.to_thread(leaderboard, p, list(avatars))
-    if endpoint in ("activity/server", "activity/user"):
-        user = endpoint.endswith("user")
-        icon = await fetch_image(p.get("avatar_url") if user else p.get("guild_icon"))
-        return await asyncio.to_thread(activity, p, icon, user=user)
+    if endpoint == "activity/user":
+        return await asyncio.to_thread(user_card, p, await fetch_image(p.get("avatar_url")))
+    if endpoint == "activity/server":
+        return await asyncio.to_thread(
+            activity, p, await fetch_image(p.get("guild_icon")), user=False
+        )
     if endpoint == "activity/channel":
         datasets = [
             {"label": "Messages", "data": p.get("messages") or []},

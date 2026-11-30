@@ -554,3 +554,15 @@ async def test_renderer_draws_every_image_slug_did():
     assert await render.fetch_image("https://example.com/a.png") is None
     assert await render.fetch_image("http://cdn.discordapp.com/a.png") is None
     assert render.plain("<strong>3</strong> • x…") == "3 · x..."
+
+
+def test_images_drop_emoji_instead_of_drawing_boxes():
+    from bot import render
+
+    assert render.plain("Shrey 🎉✨") == "Shrey"
+    assert render.plain("👍🏽 ok") == "ok"  # skin-tone and joiner characters go too
+    assert render.plain("🎉") == ""
+    if "DejaVu" in getattr(render.font(20), "path", ""):  # the Docker image installs it
+        assert render.plain("café Жена Ελλάδα") == "café Жена Ελλάδα"
+    payload = {"username": "u", "global_name": "🎉", "msg_rank": "1", "top_channels": []}
+    assert render.user_card(payload, None)[:4] == b"\x89PNG"
