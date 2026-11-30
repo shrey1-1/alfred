@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from cogs.setup.modules._header import *
+import asyncio
 import io
 import os
-import aiohttp
 from contextlib import suppress
 from typing import Literal
 from bot.slug.compat import log, role_grant_problem
 from cogs.setup.leveling.rewards import apply_reward_roles
+from bot.render import RenderSession, fetch_image, rank_card
 
 
 class LevelMixin(MixinMeta):
@@ -32,21 +33,36 @@ class LevelMixin(MixinMeta):
         member = member or ctx.author
 
         async with ctx.typing():
-            url = f"https://api.slug.lat/api/v1/render/rank-card/{ctx.guild.id}/{member.id}"
-            try:
-                async with self.bot.session.get(url) as resp:
-                    if resp.status == 200:
-                        data = await resp.read()
-                        file = discord.File(io.BytesIO(data), filename="rank.png")
-                        return await ctx.send(file=file)
-                    elif resp.status == 404:
-                        return await ctx.warn(await ctx.tr("config.level.no_data"))
-                    else:
-                        return await ctx.warn(
-                            f"Failed to generate rank card (API returned {resp.status})."
-                        )
-            except Exception as e:
-                return await ctx.warn(f"Failed to reach rank card API: {e}")
+            # Drawn here (bot/render.py); slug fetched the card from its render API.
+            row = await self.bot.db.fetchrow(
+                "SELECT xp, level, total_xp FROM level.member WHERE guild_id=$1 AND user_id=$2",
+                ctx.guild.id,
+                member.id,
+            )
+            if not row or not row["total_xp"]:
+                return await ctx.warn(await ctx.tr("config.level.no_data"))
+            multiplier = await self.bot.db.fetchval(
+                "SELECT formula_multiplier FROM level.config WHERE guild_id=$1", ctx.guild.id
+            )
+            rank = await self.bot.db.fetchval(
+                "SELECT COUNT(*) + 1 FROM level.member WHERE guild_id=$1 AND total_xp > $2",
+                ctx.guild.id,
+                row["total_xp"],
+            )
+            needed = required_xp(row["level"] + 1, float(multiplier or 1))
+            avatar = await fetch_image(member.display_avatar.with_size(256).url)
+            data = await asyncio.to_thread(
+                rank_card,
+                member.display_name,
+                f"@{member.name}",
+                avatar,
+                row["level"],
+                row["xp"],
+                needed,
+                rank,
+                row["total_xp"],
+            )
+            return await ctx.send(file=discord.File(io.BytesIO(data), filename="rank.png"))
 
     @level.command(
         name="enable",
@@ -1360,7 +1376,7 @@ class LevelMixin(MixinMeta):
         )
         author_rank_text = f"#{author_rank} of {len(records)}" if author_rank else "N/A"
 
-        url = "https://api.slug.lat/api/v1/render/activity/leaderboard"
+        url = "render://activity/leaderboard"
         per_page = 5
         total_pages = max(1, (len(records) + per_page - 1) // per_page)
 
@@ -1397,7 +1413,7 @@ class LevelMixin(MixinMeta):
 
             payload = {"title": "", "subtitle": "", "footer": "", "users": users}
 
-            async with aiohttp.ClientSession() as session:
+            async with RenderSession() as session:
                 async with session.post(url, json=payload) as resp:
                     if resp.status == 200:
                         data = await resp.read()
@@ -1445,7 +1461,7 @@ class LevelMixin(MixinMeta):
         )
         author_rank_text = f"#{author_rank} of {len(records)}" if author_rank else "N/A"
 
-        url = "https://api.slug.lat/api/v1/render/activity/leaderboard"
+        url = "render://activity/leaderboard"
         per_page = 5
         total_pages = max(1, (len(records) + per_page - 1) // per_page)
 
@@ -1482,7 +1498,7 @@ class LevelMixin(MixinMeta):
 
             payload = {"title": "", "subtitle": "", "footer": "", "users": users}
 
-            async with aiohttp.ClientSession() as session:
+            async with RenderSession() as session:
                 async with session.post(url, json=payload) as resp:
                     if resp.status == 200:
                         data = await resp.read()

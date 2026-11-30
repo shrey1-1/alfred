@@ -11,6 +11,7 @@ import discord
 from discord import Embed, StageChannel, File, Member, Message, TextChannel, VoiceChannel
 
 from datetime import datetime, timezone, timedelta
+from bot.render import RenderSession
 
 
 def format_k(num):
@@ -107,7 +108,6 @@ class ActivityMixin:
         ]
 
         from bot.slug.compat import humanize
-        import aiohttp
         import io
 
         payload = {
@@ -149,10 +149,8 @@ class ActivityMixin:
             ],
         }
 
-        async with aiohttp.ClientSession() as session:
-            async with session.post(
-                "https://api.slug.lat/api/v1/render/activity/server", json=payload
-            ) as resp:
+        async with RenderSession() as session:
+            async with session.post("render://activity/server", json=payload) as resp:
                 if resp.status == 200:
                     data = await resp.read()
                     return await ctx.send(
@@ -238,7 +236,6 @@ class ActivityMixin:
         ]
 
         from bot.slug.compat import humanize
-        import aiohttp
         import io
 
         top_channels_data = await self.bot.db.fetch(
@@ -284,10 +281,8 @@ class ActivityMixin:
             "top_channels": top_channels,
         }
 
-        async with aiohttp.ClientSession() as session:
-            async with session.post(
-                "https://api.slug.lat/api/v1/render/activity/user", json=payload
-            ) as resp:
+        async with RenderSession() as session:
+            async with session.post("render://activity/user", json=payload) as resp:
                 if resp.status == 200:
                     data = await resp.read()
                     return await ctx.send(
@@ -358,8 +353,6 @@ class ActivityMixin:
         data, total_msgs, total_contribs = await self._fetch_channel_stats(
             ctx.guild.id, target.id, lookback
         )
-
-        import aiohttp
         import io
         from bot.slug.compat import humanize
 
@@ -372,10 +365,8 @@ class ActivityMixin:
             "contributors": [d["contributors"] for d in data],
         }
 
-        async with aiohttp.ClientSession() as session:
-            async with session.post(
-                "https://api.slug.lat/api/v1/render/activity/channel", json=payload
-            ) as resp:
+        async with RenderSession() as session:
+            async with session.post("render://activity/channel", json=payload) as resp:
                 if resp.status == 200:
                     img_data = await resp.read()
                     return await ctx.send(

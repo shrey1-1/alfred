@@ -9,7 +9,6 @@ import discord
 
 from bot.slug.compat import COLORS, EMOJIS, role_grant_problem, tr
 
-DASHBOARD_URL = "https://slug.lat/@me/dashboard"
 
 _STYLE_OPTIONS = ["primary", "secondary", "success", "danger"]
 _CLAIM_EFFECTS = ["none", "hide", "rename"]
@@ -1070,16 +1069,7 @@ class TopicWizard(discord.ui.LayoutView):
                 edit_btn,
             )
         )
-        c.add_item(
-            discord.ui.ActionRow(
-                discord.ui.Button(
-                    label="Open Dashboard",
-                    style=discord.ButtonStyle.link,
-                    # emoji=_e_dash(),
-                    url=DASHBOARD_URL,
-                )
-            )
-        )
+        # slug linked its own web dashboard here; Alfred's arrives in Phase 9.
         self.add_item(
             c,
         )
@@ -1425,14 +1415,7 @@ class TicketSetupWizard(discord.ui.LayoutView):
             )
         )
 
-        action = [
-            discord.ui.Button(
-                label="Open Dashboard",
-                style=discord.ButtonStyle.link,
-                # emoji=_e_dash(),
-                url=DASHBOARD_URL,
-            )
-        ]
+        action = []  # slug's "Open Dashboard" link to its own site is gone (Phase 9)
         if self.page == 0:
             send_btn = discord.ui.Button(
                 label="Send Panel Here",
@@ -1443,11 +1426,12 @@ class TicketSetupWizard(discord.ui.LayoutView):
             action.append(
                 send_btn,
             )
-        c.add_item(
-            discord.ui.ActionRow(
-                *action,
+        if action:  # Discord rejects an empty row
+            c.add_item(
+                discord.ui.ActionRow(
+                    *action,
+                )
             )
-        )
 
         self.add_item(
             c,

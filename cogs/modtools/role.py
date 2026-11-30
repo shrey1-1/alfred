@@ -376,7 +376,7 @@ class RoleMixin(MixinMeta):
 
     @role.command(
         name="icon",
-        brief="@wanderer https://slug.lat/icon.png",
+        brief="@wanderer https://example.com/icon.png",
         description="Change a role's icon.",
     )
     @FakePerms("manage_roles")

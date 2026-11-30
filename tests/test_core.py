@@ -482,3 +482,64 @@ async def test_slash_fingerprint_changes_only_when_slash_commands_do(monkeypatch
     bot.tree.add_command(zz)
     assert slash_fingerprint(bot) != before
     await bot.close()
+
+
+def test_no_member_data_goes_to_slugs_servers():
+    """slug drew rank cards and charts on its own server; Alfred draws them locally."""
+    import pathlib
+
+    hits = [
+        str(p)
+        for p in [*pathlib.Path("cogs").rglob("*.py"), *pathlib.Path("bot").rglob("*.py")]
+        if "slug.lat" in p.read_text() and p.name != "render.py"
+    ]
+    assert not hits, f"calls to slug's servers: {hits}"
+
+
+async def test_renderer_draws_every_image_slug_did():
+    from bot import render
+
+    dates = ["11/29", "11/30"]
+    payloads = {
+        "activity/leaderboard": {
+            "title": "Top",
+            "users": [{"rank": 1, "username": "a", "value": "5"}],
+        },
+        "activity/server": {
+            "guild_name": "S",
+            "messages": {"d1": "1"},
+            "message_chart": [1, 2],
+            "dates": dates,
+        },
+        "activity/user": {
+            "username": "u",
+            "voice_chart": [0.5, 1.0],
+            "dates": dates,
+            "top_channels": [],
+        },
+        "activity/channel": {
+            "channel_name": "c",
+            "messages": [1, 2],
+            "contributors": [1, 1],
+            "dates": dates,
+        },
+        "activity/chart/overview": {"title": "Voice", "series": [1.5, 2.0], "dates": dates},
+        "activity/chart/status": {"online": [3, 4], "dates": dates},
+        "activity/chart/members": {
+            "title": "Joins",
+            "datasets": [{"label": "Joins", "data": [1, 2]}],
+        },
+    }
+    async with render.RenderSession() as session:
+        for endpoint, payload in payloads.items():
+            async with session.post(f"render://{endpoint}", json=payload) as resp:
+                assert resp.status == 200, endpoint
+                assert (await resp.read())[:4] == b"\x89PNG", endpoint
+        async with session.post("render://activity/unknown", json={}) as resp:
+            assert resp.status == 500  # callers show their "failed to render" reply
+    card = render.rank_card("Name", "@name", None, 3, 40, 100, 1, 500)
+    assert card[:4] == b"\x89PNG"
+    # avatars and icons only ever come from Discord's CDN, over https
+    assert await render.fetch_image("https://example.com/a.png") is None
+    assert await render.fetch_image("http://cdn.discordapp.com/a.png") is None
+    assert render.plain("<strong>3</strong> • x…") == "3 · x..."

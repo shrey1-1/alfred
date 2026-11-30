@@ -8,6 +8,7 @@ import discord
 from discord import Message, Member, TextChannel, VoiceChannel
 
 from datetime import datetime, timezone
+from bot.render import RenderSession
 
 
 def _format_chart_date(d):
@@ -59,8 +60,6 @@ class ChartsMixin:
             data, total_msgs, total_contribs = await self._fetch_channel_stats(
                 ctx.guild.id, target.id, lookback
             )
-
-            import aiohttp
             import io
             from bot.slug.compat import COLORS
 
@@ -78,10 +77,8 @@ class ChartsMixin:
                 "contributors": [d["contributors"] for d in data],
             }
 
-            async with aiohttp.ClientSession() as session:
-                async with session.post(
-                    "https://api.slug.lat/api/v1/render/activity/channel", json=payload
-                ) as resp:
+            async with RenderSession() as session:
+                async with session.post("render://activity/channel", json=payload) as resp:
                     if resp.status == 200:
                         img_data = await resp.read()
                         embed = discord.Embed(color=COLORS.NEUTRAL)
@@ -131,8 +128,6 @@ class ChartsMixin:
             }
             lookback = days_map.get(period, 7)
             chart_data = await self._fetch_voice_chart_data(ctx.guild.id, lookback)
-
-            import aiohttp
             import io
             from bot.slug.compat import COLORS
 
@@ -149,10 +144,8 @@ class ChartsMixin:
                 "dates": [_format_chart_date(d) for d in chart_data["dates"]],
             }
 
-            async with aiohttp.ClientSession() as session:
-                async with session.post(
-                    "https://api.slug.lat/api/v1/render/activity/chart/overview", json=payload
-                ) as resp:
+            async with RenderSession() as session:
+                async with session.post("render://activity/chart/overview", json=payload) as resp:
                     if resp.status == 200:
                         img_data = await resp.read()
                         embed = discord.Embed(color=COLORS.NEUTRAL)
@@ -202,8 +195,6 @@ class ChartsMixin:
             }
             lookback = days_map.get(period, 7)
             status_data = await self._fetch_status_chart_data(ctx.guild.id, lookback)
-
-            import aiohttp
             import io
             from bot.slug.compat import humanize
             from bot.slug.compat import COLORS
@@ -228,10 +219,8 @@ class ChartsMixin:
                 "dnd": [d["dnd"] for d in status_data],
             }
 
-            async with aiohttp.ClientSession() as session:
-                async with session.post(
-                    "http://api.slug.lat/api/v1/render/activity/chart/status", json=payload
-                ) as resp:
+            async with RenderSession() as session:
+                async with session.post("render://activity/chart/status", json=payload) as resp:
                     if resp.status == 200:
                         img_data = await resp.read()
                         embed = discord.Embed(color=COLORS.NEUTRAL)
@@ -281,8 +270,6 @@ class ChartsMixin:
             }
             lookback = days_map.get(period, 7)
             chart_data = await self._fetch_members_chart_data(ctx.guild.id, lookback)
-
-            import aiohttp
             import io
             from bot.slug.compat import COLORS
 
@@ -322,10 +309,8 @@ class ChartsMixin:
                 ],
             }
 
-            async with aiohttp.ClientSession() as session:
-                async with session.post(
-                    "http://api.slug.lat/api/v1/render/activity/chart/members", json=payload
-                ) as resp:
+            async with RenderSession() as session:
+                async with session.post("render://activity/chart/members", json=payload) as resp:
                     if resp.status == 200:
                         img_data = await resp.read()
                         embed = discord.Embed(color=COLORS.NEUTRAL)
@@ -375,8 +360,6 @@ class ChartsMixin:
             }
             lookback = days_map.get(period, 7)
             chart_data = await self._fetch_members_chart_data(ctx.guild.id, lookback)
-
-            import aiohttp
             import io
             from bot.slug.compat import COLORS
 
@@ -416,10 +399,8 @@ class ChartsMixin:
                 ],
             }
 
-            async with aiohttp.ClientSession() as session:
-                async with session.post(
-                    "http://api.slug.lat/api/v1/render/activity/chart/members", json=payload
-                ) as resp:
+            async with RenderSession() as session:
+                async with session.post("render://activity/chart/members", json=payload) as resp:
                     if resp.status == 200:
                         img_data = await resp.read()
                         embed = discord.Embed(color=COLORS.NEUTRAL)
@@ -469,8 +450,6 @@ class ChartsMixin:
             }
             lookback = days_map.get(period, 7)
             chart_data = await self._fetch_members_chart_data(ctx.guild.id, lookback)
-
-            import aiohttp
             import io
             from bot.slug.compat import COLORS
 
@@ -533,10 +512,8 @@ class ChartsMixin:
                 ],
             }
 
-            async with aiohttp.ClientSession() as session:
-                async with session.post(
-                    "http://api.slug.lat/api/v1/render/activity/chart/members", json=payload
-                ) as resp:
+            async with RenderSession() as session:
+                async with session.post("render://activity/chart/members", json=payload) as resp:
                     if resp.status == 200:
                         img_data = await resp.read()
                         embed = discord.Embed(color=COLORS.NEUTRAL)

@@ -4,7 +4,6 @@ from discord.ext.commands import command
 from bot.slug.compat import Context
 import discord
 from discord import Interaction
-import aiohttp
 import io
 from bot.slug.compat import Slug
 from bot.slug.period import PeriodSelect, PeriodPaginator
@@ -12,6 +11,7 @@ from discord.ui import Button
 from bot.slug.compat import COLORS
 
 from typing import TYPE_CHECKING
+from bot.render import RenderSession
 
 
 class LeaderboardMixin:
@@ -101,10 +101,8 @@ class LeaderboardMixin:
                 "users": users_data,
             }
 
-            async with aiohttp.ClientSession() as session:
-                async with session.post(
-                    "https://api.slug.lat/api/v1/render/activity/leaderboard", json=payload
-                ) as resp:
+            async with RenderSession() as session:
+                async with session.post("render://activity/leaderboard", json=payload) as resp:
                     if resp.status == 200:
                         data = await resp.read()
                         return [discord.File(fp=io.BytesIO(data), filename="leaderboard.png")]
