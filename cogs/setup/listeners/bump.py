@@ -18,9 +18,9 @@ class BumpListenerMixin(MixinMeta):
         super().__init__(*args, **kwargs)
         self.bump_reminder_loop.start()
 
-    def cog_unload(self):
+    async def cog_unload(self):
         self.bump_reminder_loop.cancel()
-        super().cog_unload()
+        await super().cog_unload()
 
     @tasks.loop(minutes=1)
     async def bump_reminder_loop(self):
