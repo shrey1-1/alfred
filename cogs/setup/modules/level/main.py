@@ -2,6 +2,7 @@
 # Copyright (c) 2026 slug. Imports adapted to Alfred.
 from __future__ import annotations
 
+from bot.slug.paginator import Paginator as FullPaginator  # embed fields, file_factory
 from cogs.setup.modules._header import *
 import asyncio
 import io
@@ -801,7 +802,7 @@ class LevelMixin(MixinMeta):
 
         title = await ctx.tr("config.level.multipliers_title")
         embed = discord.Embed(title=title, color=ctx.color)
-        paginator = Paginator(ctx, entries=fields, embed=embed, per_page=9)
+        paginator = FullPaginator(ctx, entries=fields, embed=embed, per_page=9)
         return await paginator.start()
 
     @level.group(
@@ -903,7 +904,7 @@ class LevelMixin(MixinMeta):
 
         title = await ctx.tr("config.level.ignore_list_title")
         embed = discord.Embed(title=title, color=ctx.color)
-        paginator = Paginator(ctx, entries=fields, embed=embed, per_page=9)
+        paginator = FullPaginator(ctx, entries=fields, embed=embed, per_page=9)
         return await paginator.start()
 
     @level_ignore.command(name="commands", brief="on")
@@ -1041,7 +1042,7 @@ class LevelMixin(MixinMeta):
 
         title = await ctx.tr("config.level.rewards_title")
         embed = discord.Embed(title=title, color=ctx.color)
-        paginator = Paginator(ctx, entries=fields, embed=embed, per_page=6)
+        paginator = FullPaginator(ctx, entries=fields, embed=embed, per_page=6)
         return await paginator.start()
 
     @level_rewards.command(name="stack", brief="on")
@@ -1430,9 +1431,7 @@ class LevelMixin(MixinMeta):
             embed.set_footer(text=f"Your Server Rank: {author_rank_text}")
             embeds.append(embed)
 
-        from bot.slug.compat import Paginator
-
-        paginator = Paginator(
+        paginator = FullPaginator(
             ctx,
             entries=embeds,
             file_factory=file_factory,
@@ -1515,9 +1514,7 @@ class LevelMixin(MixinMeta):
             embed.set_footer(text=f"Your Server Rank: {author_rank_text}")
             embeds.append(embed)
 
-        from bot.slug.compat import Paginator
-
-        paginator = Paginator(
+        paginator = FullPaginator(
             ctx,
             entries=embeds,
             file_factory=file_factory,

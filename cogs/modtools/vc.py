@@ -3,6 +3,7 @@
 # ruff: noqa: F403, F405, E501, F401, UP007, UP035, UP045, B904, B006, B008, E731, E741, F841, B007, UP006, E722
 from __future__ import annotations
 
+from bot.slug.paginator import Paginator as FullPaginator  # embed fields, file_factory
 import asyncpg
 from discord.ext import commands
 
@@ -647,7 +648,7 @@ class VcMixin(MixinMeta):
             raise UserError("You need Manage Channels in your voice channel.")
         members = [member.mention for member in channel.members]
 
-        paginator = Paginator(
+        paginator = FullPaginator(
             ctx,
             entries=members,
             embed=Embed(title=await ctx.tr("cogs.mod.vc.list.title", channel_name=channel.name)),

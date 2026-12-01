@@ -16,7 +16,7 @@ from typing import (
     Optional,
     List,
 )
-from bot.slug.compat import Paginator
+from bot.slug.paginator import Paginator  # slug's full view-based paginator
 
 
 class PeriodSelect(Select):

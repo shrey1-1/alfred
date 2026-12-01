@@ -111,6 +111,8 @@ class EMOJIS:
     class PAGINATOR:
         LEFT = "⬅️"
         RIGHT = "➡️"
+        FILTER = "🔢"  # jump to a page (slug's full paginator)
+        DENY = "✖️"  # close
 
     class CONTEXT:
         APPROVE = "✅"
@@ -118,6 +120,12 @@ class EMOJIS:
         WARN = "⚠️"
         NEUTRAL = "ℹ️"
         ARROW = "→"
+        PLUS = "➕"
+        TRASH = "🗑️"
+        WEBSITE = "🌐"
+
+    class SYSTEM:
+        LOADING = "⏳"
 
 
 async def tr(key: str, locale: str | None = None, **kwargs) -> str:

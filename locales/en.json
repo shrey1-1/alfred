@@ -2172,5 +2172,12 @@
  "events.guild.welcome.button_support": "Support",
  "events.guild.welcome.description": "Hello! Thank you for inviting me to your server.\n\nYou can find full documentation on our **[Documentation]({docs_url})** page, learn more on our **[Website]({website})**, or join the **[Support Server]({support_url})** if you need help.\n\nIf you want to invite me to another server, use this **[Invite Link]({invite_url})**.",
  "events.guild.welcome.footer": "Thank you for choosing slug.",
- "events.guild.welcome.title": "Thanks for adding me!"
+ "events.guild.welcome.title": "Thanks for adding me!",
+ "ui.paginator.invalid_number": "Please enter a valid number",
+ "ui.paginator.invalid_range": "Please enter a number between 1 and {max_pages}",
+ "ui.paginator.modal_label_fmt": "Enter page number (1-{max_pages})",
+ "ui.paginator.modal_placeholder": "e.g., 5",
+ "ui.paginator.modal_title": "Page Navigation",
+ "ui.paginator.navigation_success": "Navigated to page {page_num}",
+ "ui.paginator.unauthorized_interaction": "You can't interact with this paginator."
 }

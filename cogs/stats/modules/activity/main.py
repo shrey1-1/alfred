@@ -1,5 +1,6 @@
 # Copied from slug (https://github.com/slug-discord/slug), MIT License,
 # Copyright (c) 2026 slug. Imports adapted to Alfred.
+from bot.slug.paginator import Paginator as FullPaginator  # embed fields, file_factory
 from discord import Embed
 from bot.slug.compat import Paginator
 from bot.slug.compat import COLORS
@@ -451,5 +452,5 @@ class ActivityMixin:
             timestamp=datetime.now(timezone.utc),
         )
         em.set_footer(text=await ctx.tr("cogs.stats.ignore.list_footer", count=len(rows)))
-        paginator = Paginator(ctx, entries=entries, embed=em, per_page=15, counter=True)
+        paginator = FullPaginator(ctx, entries=entries, embed=em, per_page=15, counter=True)
         await paginator.start()

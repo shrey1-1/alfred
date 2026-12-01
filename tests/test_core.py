@@ -566,3 +566,43 @@ def test_images_drop_emoji_instead_of_drawing_boxes():
         assert render.plain("café Жена Ελλάδα") == "café Жена Ελλάδα"
     payload = {"username": "u", "global_name": "🎉", "msg_rank": "1", "top_channels": []}
     assert render.user_card(payload, None)[:4] == b"\x89PNG"
+
+
+async def test_stats_paginators_are_real_views():
+    """`chart status` crashed: PeriodPaginator subclassed the simple compat Paginator,
+    which isn't a Discord view. Field lists (dicts) must become embed fields, not text."""
+    from types import SimpleNamespace
+
+    import discord
+
+    from bot.slug.paginator import Paginator as FullPaginator
+    from bot.slug.period import PeriodPaginator
+
+    ctx = SimpleNamespace(author=SimpleNamespace(id=1), guild=None, color=discord.Color.blurple())
+    period = PeriodPaginator(ctx, entries=[discord.Embed(title="a"), discord.Embed(title="b")])
+    assert isinstance(period, discord.ui.View)
+    assert any(isinstance(c, discord.ui.Select) for c in period.children)  # the period picker
+
+    fields = [{"name": f"role {i}", "value": "x2", "inline": True} for i in range(12)]
+    pages = FullPaginator(ctx, entries=fields, embed=discord.Embed(title="Multipliers"), per_page=9)
+    assert len(pages.entries) == 2
+    assert pages.entries[0].fields[0].name == "role 0" and len(pages.entries[0].fields) == 9
+
+
+def test_every_emoji_name_used_exists():
+    """An undefined EMOJIS.X.Y only fails when that button or message is built
+    (the ticket wizard, logging setup and the full paginator all did)."""
+    import pathlib
+    import re
+
+    from bot.slug.compat import EMOJIS
+
+    missing = sorted(
+        {
+            f"EMOJIS.{group}.{name}  <- {path}"
+            for path in [*pathlib.Path("cogs").rglob("*.py"), *pathlib.Path("bot").rglob("*.py")]
+            for group, name in re.findall(r"\bEMOJIS\.([A-Z_]+)\.([A-Z_]+)", path.read_text())
+            if not hasattr(getattr(EMOJIS, group, None), name)
+        }
+    )
+    assert not missing, "\n".join(missing)
