@@ -42,6 +42,7 @@ def fmt_short_money(amount: int) -> str:
 
 
 COOLDOWNS = {
+    "dividend": 86400,  # added in Alfred: slug paid dividends on every claim
     "beg": 300,
     "search": 480,
     "forage": 900,
@@ -1204,6 +1205,30 @@ async def get_cooldown(db, user_id: int, command: str) -> float:
         command,
     )
     return val if val else 0.0
+
+
+async def claim_cooldown(db, user_id: int, command: str) -> Optional[int]:
+    """Start `command`'s cooldown if it has run out, in one statement. Returns None when
+    claimed (go ahead), or the seconds left. Two claims at once can't both succeed."""
+    now = time.time()
+    claimed = await db.fetchval(
+        """INSERT INTO economy.cooldowns (user_id, command, used_at) VALUES ($1, $2, $3)
+           ON CONFLICT (user_id, command) DO UPDATE SET used_at = EXCLUDED.used_at
+           WHERE economy.cooldowns.used_at <= EXCLUDED.used_at - $4
+           RETURNING used_at""",
+        user_id,
+        command,
+        now,
+        float(COOLDOWNS.get(command, 0)),
+    )
+    if claimed is not None:
+        return None
+    used = await db.fetchval(
+        "SELECT used_at FROM economy.cooldowns WHERE user_id = $1 AND command = $2",
+        user_id,
+        command,
+    )
+    return max(1, int(COOLDOWNS.get(command, 0) - (now - used)))
 
 
 async def set_cooldown(db, user_id: int, command: str):

@@ -397,26 +397,38 @@ class LotteryMixin(BaseEcoMixin):
                 await tr("cogs.eco.lottery.refund_expired", locale=locale),
                 ephemeral=True,
             )
-        paid = int(ticket["paid"])
-        await db.execute(
-            "UPDATE economy.lottery_tickets SET refunded_at = NOW() WHERE id = $1",
-            ticket_id,
-        )
-        await db.execute(
-            "UPDATE economy.lotteries SET jackpot_total = GREATEST(0, jackpot_total - $1) WHERE id = $2",
-            paid,
-            ticket["lottery_id"],
-        )
-        await add_currency(db, interaction.user.id, paid)
-        await db.execute(
-            """
-            INSERT INTO economy.transactions (user_id, type, amount, currency, description)
-            VALUES ($1, 'lottery_refund', $2, 'aura', $3)
-            """,
-            interaction.user.id,
-            paid,
-            f"Lottery #{ticket['lottery_id']} refund",
-        )
+        # Mark it refunded with one conditional update, in one transaction with the payout:
+        # slug checked then wrote, so a quick double click refunded the ticket twice.
+        async with db.acquire() as conn, conn.transaction():
+            claimed = await conn.fetchrow(
+                """UPDATE economy.lottery_tickets SET refunded_at = NOW()
+                   WHERE id = $1 AND user_id = $2 AND refunded_at IS NULL
+                     AND refund_window_until > NOW()
+                   RETURNING paid, lottery_id""",
+                ticket_id,
+                interaction.user.id,
+            )
+            if claimed is None:
+                return await interaction.response.send_message(
+                    await tr("cogs.eco.lottery.refund_not_available", locale=locale),
+                    ephemeral=True,
+                )
+            paid = int(claimed["paid"])
+            await conn.execute(
+                "UPDATE economy.lotteries SET jackpot_total = GREATEST(0, jackpot_total - $1) WHERE id = $2",
+                paid,
+                claimed["lottery_id"],
+            )
+            await add_currency(conn, interaction.user.id, paid)
+            await conn.execute(
+                """
+                INSERT INTO economy.transactions (user_id, type, amount, currency, description)
+                VALUES ($1, 'lottery_refund', $2, 'aura', $3)
+                """,
+                interaction.user.id,
+                paid,
+                f"Lottery #{claimed['lottery_id']} refund",
+            )
         if not interaction.response.is_done():
             await interaction.response.send_message(
                 await tr("cogs.eco.lottery.refund_success", locale=locale, amount=paid),

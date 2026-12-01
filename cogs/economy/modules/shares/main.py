@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from cogs.economy.modules._header import *
 from cogs.economy.modules._base import BaseEcoMixin
+from bot.slug.compat import format_timespan
+from cogs.economy.helpers import claim_cooldown
 from cogs.economy.modules.shares.helpers import (
     add_shares,
     take_shares,
@@ -423,6 +425,12 @@ class SharesMixin(BaseEcoMixin):
                 lines.append(f"• **{ticker}** — {fmt_money(div)}")
         if total_div <= 0:
             return await ctx.neutral(await ctx.tr("cogs.shares.dividend.none_available"))
+        # Once a day. slug paid out on every claim, so it could be repeated for unlimited
+        # money; the claim is atomic so two at once can't both pay.
+        if left := await claim_cooldown(db, ctx.author.id, "dividend"):
+            return await ctx.warn(
+                f"You've claimed today's dividends. Try again in {format_timespan(left)}."
+            )
         await add_currency(db, ctx.author.id, total_div)
         money_e = EMOJIS.ECONOMY.MONEY or "💰"
         await ctx.approve(
@@ -744,7 +752,19 @@ class SharesMixin(BaseEcoMixin):
         remaining = new["remaining"]
         async with db.acquire() as conn:
             async with conn.transaction():
-                opps = await conn.fetch(opp_query, gid, new["limit_price"], new["user_id"])
+                # One match per server's market at a time, with the orders locked. slug took
+                # its FOR UPDATE outside any transaction (so it locked nothing) and read the
+                # resting orders unlocked, so two matches could fill the same order.
+                await conn.execute("SELECT pg_advisory_xact_lock($1)", gid)
+                new = await conn.fetchrow(
+                    "SELECT * FROM economy.share_orders WHERE id = $1 FOR UPDATE", new_id
+                )
+                if not new or new["status"] != "open":
+                    return []
+                remaining = new["remaining"]
+                opps = await conn.fetch(
+                    opp_query + " FOR UPDATE", gid, new["limit_price"], new["user_id"]
+                )
                 for opp in opps:
                     if remaining <= 0:
                         break
@@ -1060,27 +1080,26 @@ class SharesMixin(BaseEcoMixin):
         if not ok:
             return
 
-        await self.bot.db.execute(
-            "UPDATE economy.user_shares SET shares = shares - $3 WHERE user_id = $1 AND guild_id = $2",
-            ctx.author.id,
-            gid,
-            amount,
-        )
-
         from datetime import datetime, timedelta, timezone
 
         expires = datetime.now(timezone.utc) + timedelta(hours=self.ORDER_TTL_HOURS)
-        oid = await self.bot.db.fetchval(
-            """INSERT INTO economy.share_orders
-               (user_id, guild_id, side, shares, remaining, limit_price, avg_price, expires_at)
-               VALUES ($1, $2, 'sell', $3, $3, $4, $5, $6) RETURNING id""",
-            ctx.author.id,
-            gid,
-            amount,
-            min_price,
-            int(position["avg_price"]),
-            expires,
-        )
+        # Re-check and take the shares at the moment the order is placed, in one
+        # transaction: the 30-second confirm above leaves time to sell them another way
+        # (slug subtracted without checking, so a holding could go negative).
+        async with self.bot.db.acquire() as conn, conn.transaction():
+            if not await take_shares(conn, ctx.author.id, gid, amount):
+                return await ctx.warn(await ctx.tr("cogs.shares.order_sell.insufficient_shares"))
+            oid = await conn.fetchval(
+                """INSERT INTO economy.share_orders
+                   (user_id, guild_id, side, shares, remaining, limit_price, avg_price, expires_at)
+                   VALUES ($1, $2, 'sell', $3, $3, $4, $5, $6) RETURNING id""",
+                ctx.author.id,
+                gid,
+                amount,
+                min_price,
+                int(position["avg_price"]),
+                expires,
+            )
         fills = await self._match_orders(gid, oid)
         filled = sum(f["shares"] for f in fills)
         gross = sum(f["shares"] * f["price"] for f in fills)
