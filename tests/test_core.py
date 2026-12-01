@@ -606,3 +606,14 @@ def test_every_emoji_name_used_exists():
         }
     )
     assert not missing, "\n".join(missing)
+
+
+def test_selftest_report_fields_fit_discord():
+    """A long skipped list made the report 1029 characters and Discord refused it."""
+    from cogs.core.selftest import FIELD_LIMIT, field_text
+
+    long = [f"`antinuke staff add {{secrole}}` — check: You need permission {i}" for i in range(40)]
+    text = field_text(long)
+    assert len(text) <= FIELD_LIMIT and text.endswith("(full list in the bot log)")
+    assert "\n" in text and not text.split("\n")[-2].endswith("permissio")  # cut at a line break
+    assert field_text(["short"]) == "short"

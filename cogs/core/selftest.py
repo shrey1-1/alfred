@@ -261,6 +261,18 @@ async def _record(results, ctx, line, fields, passed_now):
         passed_now.append(line)
 
 
+FIELD_LIMIT = 1024  # Discord's limit for an embed field's value
+MORE = "\n… (full list in the bot log)"
+
+
+def field_text(lines: list[str]) -> str:
+    """The lines joined, cut so the result (with the "full list" note) fits a field."""
+    text = "\n".join(lines)
+    if len(text) <= FIELD_LIMIT:
+        return text
+    return text[: FIELD_LIMIT - len(MORE)].rsplit("\n", 1)[0] + MORE
+
+
 def untested(cmds, scenarios, passed: set[str]):
     """What hasn't passed a self-test yet. Keys are a command's name, or a scenario line
     as written in SCENARIOS. A scenario runs again whole if any of its lines is new or
@@ -349,10 +361,7 @@ async def selftest(ctx: commands.Context, full: bool = False, everything: bool =
     for name in ("failed", "timeout", "skipped"):
         lines = results[name]
         if lines:
-            text = "\n".join(lines)
-            if len(text) > 1024:
-                text = text[:1000] + "\n… (full list in the bot log)"
-            e.add_field(name=name.title(), value=text, inline=False)
+            e.add_field(name=name.title(), value=field_text(lines), inline=False)
     log.info("selftest results: %s", {k: len(v) for k, v in results.items()})
     for name in ("failed", "timeout", "skipped"):
         for line in results[name]:
