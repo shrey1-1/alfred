@@ -118,20 +118,40 @@ async def get_children(
     return [int(r["child_id"]) for r in rows]
 
 
+async def _family_lock(conn, scope: int) -> None:
+    """One family change per server (or the global tree) at a time, until commit."""
+    await conn.execute("SELECT pg_advisory_xact_lock(7202, $1)", scope % 2_000_000_000)
+
+
 async def add_partnership(
     bot: "Slug",
     a: int,
     b: int,
     scope: int,
-) -> None:
+    max_partners: int | None = None,
+) -> bool:
+    """Marry a and b. The rules are checked again here, under a lock: the proposal waits
+    up to 2 minutes, and slug only checked before it, so two accepted proposals could
+    break the partner cap. False, with nothing changed, if a rule no longer holds."""
     lo, hi = (a, b) if a < b else (b, a)
-    await bot.db.execute(
-        "INSERT INTO family.partnerships (a_id, b_id, guild_id) "
-        "VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
-        lo,
-        hi,
-        scope,
-    )
+    async with bot.db.acquire() as conn, conn.transaction():
+        await _family_lock(conn, scope)
+        partners_a = await get_partners(bot, a, scope)
+        if a == b or b in partners_a:
+            return False
+        if max_partners is not None and (
+            len(partners_a) >= max_partners
+            or len(await get_partners(bot, b, scope)) >= max_partners
+        ):
+            return False
+        await conn.execute(
+            "INSERT INTO family.partnerships (a_id, b_id, guild_id) "
+            "VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
+            lo,
+            hi,
+            scope,
+        )
+    return True
 
 
 async def remove_partnership(
@@ -155,14 +175,30 @@ async def add_parentage(
     parent_id: int,
     child_id: int,
     scope: int,
-) -> None:
-    await bot.db.execute(
-        "INSERT INTO family.parentage (parent_id, child_id, guild_id) "
-        "VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
-        parent_id,
-        child_id,
-        scope,
-    )
+    max_children: int | None = None,
+) -> bool:
+    """Make parent_id the parent of child_id. Checked again here, under a lock (slug only
+    checked before the 2-minute proposal): the child has no parent, the link makes no
+    loop, and the parent is under the cap. False, with nothing changed, otherwise."""
+    async with bot.db.acquire() as conn, conn.transaction():
+        await _family_lock(conn, scope)
+        if parent_id == child_id or await get_parent(bot, child_id, scope) is not None:
+            return False
+        if await is_ancestor_of(bot, child_id, parent_id, scope):
+            return False
+        if (
+            max_children is not None
+            and len(await get_children(bot, parent_id, scope)) >= max_children
+        ):
+            return False
+        await conn.execute(
+            "INSERT INTO family.parentage (parent_id, child_id, guild_id) "
+            "VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
+            parent_id,
+            child_id,
+            scope,
+        )
+    return True
 
 
 async def remove_parentage(

@@ -1170,6 +1170,22 @@ async def remove_currency(db, user_id: int, amount: int, from_wallet: bool = Tru
     return res != "UPDATE 0"
 
 
+async def transfer(conn, src: int, dst: int, amount: int, received: int | None = None) -> bool:
+    """Move `amount` from src's wallet to dst's (dst gets `received` if given, e.g. after a
+    fee), inside the caller's transaction.
+    Both rows are locked lowest id first, so A paying B while B pays A can't deadlock
+    (Postgres would cancel one of them). False, with nothing changed, if src is short."""
+    await ensure_account(conn, dst)
+    await conn.execute(
+        "SELECT 1 FROM economy.users WHERE user_id = ANY($1::bigint[]) ORDER BY user_id FOR UPDATE",
+        [src, dst],
+    )
+    if not await remove_currency(conn, src, amount):
+        return False
+    await add_currency(conn, dst, amount if received is None else received)
+    return True
+
+
 async def add_xp(db, user_id: int, amount: int) -> tuple[int, int, bool]:
     # One relative update (slug read xp, then wrote xp = old + n, losing XP when two
     # rewards landed at once).

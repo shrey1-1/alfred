@@ -764,7 +764,7 @@ class CoreMixin(BaseEcoMixin):
 
         # Take, give and record in one transaction: all of it happens or none does.
         async with db.acquire() as conn, conn.transaction():
-            ok = await remove_currency(conn, ctx.author.id, amount)
+            ok = await transfer(conn, ctx.author.id, member.id, amount, received=net)
             if not ok:
                 try:
                     await view.message.edit(
@@ -780,7 +780,6 @@ class CoreMixin(BaseEcoMixin):
                 except Exception:
                     pass
                 return
-            await add_currency(conn, member.id, net)
             await conn.execute(
                 """
                 INSERT INTO economy.transactions (user_id, type, amount, description, counterparty_id, fee)

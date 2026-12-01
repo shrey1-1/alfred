@@ -330,7 +330,12 @@ class Family(
         if not accepted:
             return
 
-        await fh.add_partnership(self.bot, ctx.author.id, target.id, scope)
+        if not await fh.add_partnership(
+            self.bot, ctx.author.id, target.id, scope, max_partners=int(cfg["max_partners"])
+        ):
+            return await ctx.warn(
+                "That's no longer possible: something changed while the proposal was open."
+            )
         await ctx.send(
             embed=Embed(
                 description=await ctx.tr(
@@ -482,7 +487,12 @@ class Family(
         if not accepted:
             return
 
-        await fh.add_parentage(self.bot, ctx.author.id, target.id, scope)
+        if not await fh.add_parentage(
+            self.bot, ctx.author.id, target.id, scope, max_children=int(cfg["max_children"])
+        ):
+            return await ctx.warn(
+                "That's no longer possible: something changed while the proposal was open."
+            )
         await ctx.send(
             embed=Embed(
                 description=await ctx.tr(
@@ -541,7 +551,12 @@ class Family(
         if not accepted:
             return
 
-        await fh.add_parentage(self.bot, target.id, ctx.author.id, scope)
+        if not await fh.add_parentage(
+            self.bot, target.id, ctx.author.id, scope, max_children=int(cfg["max_children"])
+        ):
+            return await ctx.warn(
+                "That's no longer possible: something changed while the proposal was open."
+            )
         await ctx.send(
             embed=Embed(
                 description=await ctx.tr(

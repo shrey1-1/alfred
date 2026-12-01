@@ -39,6 +39,7 @@ from bot.slug.compat import Context, Embed
 from bot.slug.paginator import PageNavigationModal, Paginator
 
 from cogs.economy.helpers import (
+    transfer,
     fmt_money,
     fmt_short_money,
     ensure_account,
