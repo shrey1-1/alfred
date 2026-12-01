@@ -17,6 +17,6 @@ asyncio_mode = "auto"
 
 [tool.ruff.lint.per-file-ignores]
 # Code copied from slug keeps slug's style; only real errors (F821 undefined names, etc.) are enforced.
-"{cogs/setup,cogs/modtools,cogs/security,cogs/stats,cogs/economy,bot/slug}/**" = ["F403", "F405", "F401", "F811", "F841", "F541", "E402", "E501", "E7", "E722", "W", "UP", "B", "I", "ASYNC", "RUF"]
+"{cogs/setup,cogs/modtools,cogs/security,cogs/stats,cogs/economy,cogs/games,bot/slug}/**" = ["F403", "F405", "F401", "F811", "F841", "F541", "E402", "E501", "E7", "E722", "W", "UP", "B", "I", "ASYNC", "RUF"]
 "tests/**" = ["ASYNC240"]  # tests read source files directly
 "scripts/**" = ["E501"]  # long regexes and usage lines in porting tools

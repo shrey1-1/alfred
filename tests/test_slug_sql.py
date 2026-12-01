@@ -26,7 +26,10 @@ SCHEMA_ERRORS = (
 )
 
 DB_URL = os.environ.get("TEST_DATABASE_URL")
-ROOTS = ("cogs/modtools", "cogs/setup", "cogs/security", "cogs/stats", "cogs/economy", "bot/slug")
+ROOTS = (
+    "cogs/modtools", "cogs/setup", "cogs/security", "cogs/stats", "cogs/economy",
+    "cogs/games", "bot/slug",
+)  # fmt: skip
 SQL = re.compile(
     r'"""\s*((?:SELECT|INSERT|UPDATE|DELETE|WITH)\b.*?)"""'
     r'|"((?:SELECT|INSERT|UPDATE|DELETE) [^"]+)"',

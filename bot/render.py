@@ -573,6 +573,46 @@ def price_chart(
     return png(im)
 
 
+PIECES = {"k": "♚", "q": "♛", "r": "♜", "b": "♝", "n": "♞", "p": "♟"}
+
+
+def chess_board(pieces: dict[int, str], square: int = 64) -> bytes:
+    """A chess board from {square index (a1=0 .. h8=63): piece symbol ("K", "q"...)}.
+    slug linked an outside site (fen-to-image.com) to draw it."""
+    margin = 24
+    size = square * 8 + margin * 2
+    im = Image.new("RGBA", (size, size), (49, 46, 43, 255))
+    draw = ImageDraw.Draw(im)
+    light, dark = (240, 217, 181), (181, 136, 99)
+    for sq in range(64):
+        f, r = sq % 8, sq // 8
+        x, y = margin + f * square, margin + (7 - r) * square
+        draw.rectangle((x, y, x + square - 1, y + square - 1), fill=light if (f + r) % 2 else dark)
+        symbol = pieces.get(sq)
+        if symbol:
+            white = symbol.isupper()
+            draw.text(
+                (x + square / 2, y + square / 2 + 2),
+                PIECES[symbol.lower()],
+                font=font(int(square * 0.8)),
+                fill=(250, 250, 250) if white else (25, 25, 25),
+                stroke_width=2,
+                stroke_fill=(25, 25, 25) if white else (235, 235, 235),
+                anchor="mm",
+            )
+    for i in range(8):
+        c = margin + i * square + square / 2
+        draw.text((c, size - margin / 2), "abcdefgh"[i], font=font(13), fill=MUTED, anchor="mm")
+        draw.text(
+            (margin / 2, margin + (7 - i) * square + square / 2),
+            str(i + 1),
+            font=font(13),
+            fill=MUTED,
+            anchor="mm",
+        )
+    return png(im)
+
+
 # --- what slug's call sites ask for ----------------------------------------------
 
 
