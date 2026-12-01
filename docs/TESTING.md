@@ -185,5 +185,36 @@ shows why. Tables: `level.*` and `statistics.*`.
 - [ ] `?stats ignore #channel`: messages there stop counting; `?stats unignore #channel` → `statistics.ignored_channels`
 - [ ] Streaks: `?streaks toggle`, chat on two days: `?streaks` shows a 2-day streak → `cogs/stats/modules/streaks/`, `cogs/stats/listeners.py` `streak_listener` · `statistics.streak_members`
 
+## Phase 6: Economy, games, family, roleplay, polls (untested)
+The economy is one global account per person (`cogs/economy/`, tables `economy.*`). Money
+always moves through `cogs/economy/helpers.py` (`remove_currency`, `transfer`,
+`claim_cooldown`, `remove_from_inventory`); `tests/test_economy_concurrency.py` proves
+those stay exact under simultaneous use. Games are in `cogs/games/` (engines in
+`engine/`), family in `cogs/family/`, roleplay in `cogs/roleplay/`.
+
+### Economy (the Phase 6 goal: balances stay correct)
+- [ ] `?balance`, `?daily`, `?work`: money arrives; a second `?daily` says when it's next due → `modules/daily/`, `modules/earn/` · `economy.users`, `economy.cooldowns`
+- [ ] Spam `?daily` (or `?work`) several times within a second: it pays **once**; the rest say "You're already running that" or show the cooldown → `economy.py` `cog_load` (max_concurrency)
+- [ ] `?pay @alt 100` while the alt runs `?pay @you 100` at the same moment: both succeed or one says insufficient; `?balance` on both adds up → `helpers.py` `transfer`
+- [ ] `?deposit 100`, `?withdraw 100` move money between wallet and bank → `modules/core/`
+- [ ] Gambling: `?coinflip`, `?slots`, `?blackjack` with a small bet; you can't bet more than you have → `modules/gambling/`
+- [ ] Shop: buy an item, use or sell it; double-clicking sell sells it once → `modules/shop/`, `helpers.py` `remove_from_inventory`
+- [ ] Shares: `?shares list` (puts this server on the market), `?shares buy` / `?shares sell`; `?shares info` shows a price chart image → `modules/shares/`, `bot/render.py` `price_chart`
+- [ ] `?shares dividend` pays once a day (slug paid on every run) → `modules/shares/main.py`
+- [ ] Lottery: buy a ticket, refund it; double-clicking refund refunds once → `modules/lottery/`
+- [ ] Quests, reputation, companies, housing, police, server bank, role shop: open each group's `?help` and try one command → `modules/<name>/`
+
+### Games
+- [ ] `?tictactoe @alt`, `?connect4 @alt`, `?battleship @alt` play to the end → `cogs/games/engine/`
+- [ ] `?chess @alt`: the board is an image (drawn by Alfred) and updates after each move → `engine/chess_game.py`, `bot/render.py` `chess_board`
+- [ ] `?wordle`, `?2048`, `?typeracer`, `?flagguess`, `?countryguess`, `?reactiontest` → `cogs/games/fun.py`
+- [ ] `?tictactoe stats`, `?tictactoe leaderboard` (image) → `engine/stats.py` · `public.game_stats`
+
+### Family, roleplay, polls
+- [ ] `?marry @alt` (alt accepts), `?partner`, `?adopt @alt`, `?tree`, `?divorce` → `cogs/family/` · `family.*`
+- [ ] Two adoptions of the same person accepted together: only one becomes their parent → `cogs/family/helpers.py` `add_parentage`
+- [ ] `?hug @alt`: a GIF with "Anime · via nekos.best" in the footer → `cogs/roleplay/roleplay.py` `fetch_gif`
+- [ ] `?poll 1h Pizza? | Margherita | Pepperoni` posts a Discord poll that closes in an hour → `cogs/games/fun.py` `poll`
+
 ## Restart and shutdown
 - [ ] `docker compose restart bot`: no `never awaited` or `Traceback` in `docker compose logs --since 2m bot` → each cog's `cog_unload` / `cog_load`

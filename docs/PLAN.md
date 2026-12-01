@@ -54,7 +54,7 @@ Each phase has to work on the test server before the next one starts.
 | 5 | Leveling and stats | text and voice XP, rewards, rank cards, stats, streaks, leaderboards, charts | XP follows the settings |
 | 6 | Economy and games | wallet, bank, daily, shop, gambling, lottery, quests, reputation; tic-tac-toe, connect four, chess, battleship, wordle, 2048, typeracer, flag guessing; fun and roleplay, family, polls | balances stay correct when two commands run at once |
 | 7 | Voice | Lavalink music with filters and playlists, VoiceMaster, TTS | music plays on the Arm server |
-| 8 | Integrations | YouTube RSS, Twitch API, Reddit, Last.fm, esports scrims; optional AI chat (official API), weather, TMDB, Tenor, top.gg | each feed posts within minutes |
+| 8 | Integrations | YouTube RSS, Twitch API, Reddit, Last.fm, esports scrims; optional AI chat (official API), weather, TMDB, Tenor, top.gg; deferred from Phase 6: slug's web-API fun commands (anime, manga, character, movie, tvshow, game, book, image, img, tenor, definition, crypto, ocr, ocrtr, wikihow) | each feed posts within minutes |
 | 9 | Dashboard | FastAPI with Discord login, Caddy for HTTPS | settings changed on the site take effect in the bot |
 
 ## Hosting: Oracle Always Free

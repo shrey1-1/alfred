@@ -32,6 +32,9 @@ slug's framework (its Context, converters, settings, Redis, IPC...) onto Alfred.
 - `mod_action` events use slug's signature `(guild, actor, target, action, reason, case_id)`.
 - Transcripts: slug uploaded them to its CDN and linked them on slug.lat. Alfred only attaches
   the HTML file (`cogs/setup/tickets/transcripts.py`); links come with the Phase 9 website.
+- Money: route every balance change through `cogs/economy/helpers.py` (`remove_currency`,
+  `transfer`, `claim_cooldown`, `remove_from_inventory`), never read-then-write; add a case
+  to `tests/test_economy_concurrency.py` for anything new that moves money.
 - Images: slug drew rank cards, leaderboards and charts on its own server (api.slug.lat).
   Alfred draws them in `bot/render.py`; point ported calls at `RenderSession()` and a
   `render://...` URL. CI fails on any `slug.lat` left in the code.
