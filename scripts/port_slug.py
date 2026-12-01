@@ -33,6 +33,8 @@ REWRITES = [
     (r"\bextensions\.cogs\.eco\b", "cogs.economy"),
     (r"\blib\.games\b", "cogs.games.engine"),
     (r"\bextensions\.cogs\.fun\b", "cogs.games"),
+    (r"\bextensions\.cogs\.family\b", "cogs.family"),
+    (r"\bextensions\.cogs\.rp\b", "cogs.roleplay"),
     (r"\blib\.parser\b", "bot.slug.parser"),
     (r"\bbot\.utilities\.runtime\.log_buffer\b", "bot.slug.log_buffer"),
     (r"\bbot\.utilities\.runtime\.squall\b", "bot.slug.squall_client"),

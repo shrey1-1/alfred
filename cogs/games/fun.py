@@ -5,7 +5,7 @@ import io
 import os
 import random
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
 
@@ -71,6 +71,27 @@ _WYR = [
     "Give up coffee forever or give up your phone for a month?",
     "Always have to say what's on your mind or never speak again?",
 ]
+
+
+def parse_poll(text: str) -> tuple[str, list[str], int] | str:
+    """`[2h|3d] question | option | option` -> (question, options, hours), or an error
+    message. Discord's limits: 1 hour to 32 days, 2-10 options, 300/55 characters."""
+    hours = 24
+    first, _, rest = text.strip().partition(" ")
+    if m := re.fullmatch(r"(\d{1,3})([hd])", first.lower()):
+        hours = int(m[1]) * (24 if m[2] == "d" else 1)
+        text = rest
+        if not 1 <= hours <= 768:
+            return "A poll can run from 1 hour to 32 days."
+    parts = [p.strip() for p in text.split("|") if p.strip()]
+    if not parts:
+        return "Give a question, e.g. `poll 2d Best pizza? | Margherita | Pepperoni`."
+    question, options = parts[0], parts[1:] or ["Yes", "No"]
+    if not 2 <= len(options) <= 10:
+        return "Give 2 to 10 options, separated by `|`."
+    if len(question) > 300 or any(len(o) > 55 for o in options):
+        return "Questions can be 300 characters and options 55."
+    return question, options, hours
 
 
 class Fun(MixinMeta, Cog, metaclass=CompositeMetaClass):
@@ -265,6 +286,23 @@ class Fun(MixinMeta, Cog, metaclass=CompositeMetaClass):
         scope: str = "",
     ):
         await self._send_game_leaderboard(ctx, "tictactoe", scope)
+
+    @command(
+        name="poll",
+        description="Start a Discord poll: question | option | option (up to 10, or Yes/No "
+        "if none). Starts with a duration like 2h or 3d; 24h if left out.",
+        brief="2d Best pizza? | Margherita | Pepperoni",
+    )
+    async def poll(self, ctx: Context, *, text: str):
+        # Alfred's own: Discord's native polls. slug's poll added 👍/👎 reactions.
+        parsed = parse_poll(text)
+        if isinstance(parsed, str):
+            return await ctx.warn(parsed)
+        question, options, hours = parsed
+        native = discord.Poll(question=question, duration=timedelta(hours=hours))
+        for option in options:
+            native.add_answer(text=option)
+        await ctx.send(poll=native)
 
     @command(name="chess", description="Play a game of chess with someone", brief="@zecroyn")
     @max_concurrency(5, per=BucketType.default, wait=False)

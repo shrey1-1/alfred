@@ -660,3 +660,20 @@ async def test_every_economy_command_runs_one_at_a_time_per_person(monkeypatch):
     assert not unguarded, unguarded
     assert all(c._max_concurrency.per is commands.BucketType.user for c in eco)
     await bot.close()
+
+
+def test_poll_parsing_follows_discords_limits():
+    from cogs.games.fun import parse_poll
+
+    assert parse_poll("Best pizza? | Margherita | Pepperoni") == (
+        "Best pizza?",
+        ["Margherita", "Pepperoni"],
+        24,
+    )
+    assert parse_poll("2d Ship it?") == ("Ship it?", ["Yes", "No"], 48)
+    assert parse_poll("3h  q | a | b ")[2] == 3
+    assert isinstance(parse_poll("40d q"), str)  # over 32 days
+    assert isinstance(parse_poll("q | only one"), str)
+    assert isinstance(parse_poll("q | " + " | ".join(str(i) for i in range(11))), str)
+    assert isinstance(parse_poll("q | " + "x" * 56 + " | b"), str)
+    assert isinstance(parse_poll("   "), str)
