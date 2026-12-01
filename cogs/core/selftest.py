@@ -153,6 +153,40 @@ SCENARIOS: list[tuple[list[str], list[str]]] = [
         ["level rolemultiplier remove {role}"],
     ),  # fmt: skip
     (["stats ignore {ch}", "stats ignored"], ["stats unignore {ch}"]),
+    # economy, games, family, roleplay: views only (they read your own account)
+    (
+        [
+            "balance",
+            "inventory",
+            "networth",
+            "achievements",
+            "boosts",
+            "cooldown",
+            "transactions",
+            "reputation",
+            "wanted",
+            "econ profile",
+            "leaderboard",
+            "shares portfolio",
+            "shares top",
+            "company top",
+            "invest hot",
+            "quest leaderboard",
+            "tictactoe stats",
+            "tictactoe leaderboard",
+            "blacktea stats",
+            "blacktea leaderboard",
+            "children",
+            "parent",
+            "partner",
+            "familysize",
+            "tree",
+            "randomhex",
+            "wouldyourather",
+            "hug",
+        ],
+        [],
+    ),  # fmt: skip
     # role and channel tools, on the sandbox only
     (["role color {role} #FF8800", "role hoist {role}", "role mentionable {role}"], []),
     (["role create alfred-selftest-tmp"], ["role delete alfred-selftest-tmp"]),
@@ -163,11 +197,17 @@ SCENARIOS: list[tuple[list[str], list[str]]] = [
 ]
 
 
+# Named like a read-only command but not one ("list" as a verb).
+NOT_READ_ONLY = {
+    "shares list",  # puts the server on the share market
+}
+
+
 def safe_commands(bot: commands.Bot) -> list[commands.Command]:
     """Read-only commands with no required arguments."""
     out = []
     for cmd in bot.walk_commands():
-        if cmd.hidden or cmd.name not in SAFE_NAMES:
+        if cmd.hidden or cmd.name not in SAFE_NAMES or cmd.qualified_name in NOT_READ_ONLY:
             continue
         if any(p.required for p in cmd.clean_params.values()):
             continue

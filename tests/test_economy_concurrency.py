@@ -142,3 +142,25 @@ async def test_family_links_are_rechecked_when_made(pool):
             *(fh.add_partnership(bot, p1, x, GUILD, max_partners=1) for x in (p2, child))
         )
     ).count(True) == 1
+
+
+async def test_family_links_dont_stall_a_small_pool(pool):
+    """The re-checks run on the locked transaction's own connection. Borrowing a second
+    connection while holding one stalled the pool once every connection was waiting."""
+    from types import SimpleNamespace
+
+    from cogs.family import helpers as fh
+
+    small = await db.connect(DB_URL, 1, 2)
+    try:
+        bot = SimpleNamespace(db=small)
+        await small.execute("DELETE FROM family.partnerships WHERE guild_id = $1", GUILD + 1)
+        people = [900_000_000_000_000_100 + i for i in range(20)]
+        pairs = zip(people[::2], people[1::2], strict=True)
+        done = await asyncio.wait_for(
+            asyncio.gather(*(fh.add_partnership(bot, a, b, GUILD + 1) for a, b in pairs)),
+            timeout=10,
+        )
+        assert all(done)
+    finally:
+        await small.close()

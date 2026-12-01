@@ -188,7 +188,9 @@ async def test_selftest_only_runs_read_only_commands(monkeypatch):
     assert len(cmds) > 40
     assert all(c.name in SAFE_NAMES for c in cmds)
     names = {c.qualified_name for c in cmds}
-    assert not names & {"ban", "kick", "lockdown", "backup restore", "jail reset", "purge"}
+    assert not names & {
+        "ban", "kick", "lockdown", "backup restore", "jail reset", "purge", "shares list",
+    }  # fmt: skip
     await bot.close()
 
 
@@ -202,7 +204,10 @@ NEVER_RUN = {
     "ticket admin", "ticket allow", "ticket move", "ticket profiles clear", "apply",
     "level reset", "level set", "level rewards reset", "level rewards sync", "messages add",
     "messages remove", "messages set", "messages reset", "messages resetall", "streaks claim",
-    "streaks restore",
+    "streaks restore", "daily", "work", "beg", "crime", "rob", "heist", "pay", "give",
+    "deposit", "withdraw", "gamble", "bet", "slots", "blackjack", "roulette", "coinflip",
+    "shares buy", "shares sell", "shares list", "marry", "divorce", "adopt", "disown",
+    "emancipate", "runaway",
 }  # fmt: skip
 SECURITY_ROOTS = {
     "antinuke", "antiraid", "filter", "restrictcommand", "disable", "guardian", "ticket",
@@ -217,7 +222,12 @@ READ_ONLY = {
     "history", "warnings", "level", "level leaderboard", "level voice leaderboard",
     "messages", "messages leaderboard", "vctime", "vctime leaderboard", "user", "server",
     "me", "rankings", "chart joins", "chart leaves", "chart voice", "chart combined",
-    "streaks leaderboard",
+    "streaks leaderboard", "balance", "inventory", "networth", "achievements", "boosts",
+    "cooldown", "transactions", "reputation", "wanted", "econ profile", "leaderboard",
+    "shares portfolio", "shares top", "company top", "invest hot", "quest leaderboard",
+    "tictactoe stats", "tictactoe leaderboard", "blacktea stats", "blacktea leaderboard",
+    "children", "parent", "partner", "familysize", "tree", "randomhex", "wouldyourather",
+    "hug",
 }  # fmt: skip
 
 

@@ -2,6 +2,7 @@
 # Copyright (c) 2026 slug. Imports adapted to Alfred.
 from __future__ import annotations
 
+from types import SimpleNamespace
 import asyncio
 import os
 from contextlib import suppress
@@ -136,12 +137,14 @@ async def add_partnership(
     lo, hi = (a, b) if a < b else (b, a)
     async with bot.db.acquire() as conn, conn.transaction():
         await _family_lock(conn, scope)
-        partners_a = await get_partners(bot, a, scope)
+        # Checks run on this transaction's connection; borrowing a second one from
+        # the pool while holding this could stall the pool under load.
+        tx = SimpleNamespace(db=conn)
+        partners_a = await get_partners(tx, a, scope)
         if a == b or b in partners_a:
             return False
         if max_partners is not None and (
-            len(partners_a) >= max_partners
-            or len(await get_partners(bot, b, scope)) >= max_partners
+            len(partners_a) >= max_partners or len(await get_partners(tx, b, scope)) >= max_partners
         ):
             return False
         await conn.execute(
@@ -182,13 +185,16 @@ async def add_parentage(
     loop, and the parent is under the cap. False, with nothing changed, otherwise."""
     async with bot.db.acquire() as conn, conn.transaction():
         await _family_lock(conn, scope)
-        if parent_id == child_id or await get_parent(bot, child_id, scope) is not None:
+        # Checks run on this transaction's connection; borrowing a second one from
+        # the pool while holding this could stall the pool under load.
+        tx = SimpleNamespace(db=conn)
+        if parent_id == child_id or await get_parent(tx, child_id, scope) is not None:
             return False
-        if await is_ancestor_of(bot, child_id, parent_id, scope):
+        if await is_ancestor_of(tx, child_id, parent_id, scope):
             return False
         if (
             max_children is not None
-            and len(await get_children(bot, parent_id, scope)) >= max_children
+            and len(await get_children(tx, parent_id, scope)) >= max_children
         ):
             return False
         await conn.execute(
