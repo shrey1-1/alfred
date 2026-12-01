@@ -617,3 +617,46 @@ def test_selftest_report_fields_fit_discord():
     assert len(text) <= FIELD_LIMIT and text.endswith("(full list in the bot log)")
     assert "\n" in text and not text.split("\n")[-2].endswith("permissio")  # cut at a line break
     assert field_text(["short"]) == "short"
+
+
+def test_every_color_name_used_exists():
+    """Like the emoji check: COLORS.DENY was used by backup restore and the economy
+    but never defined, which only fails when that message is built."""
+    import pathlib
+    import re
+
+    from bot.slug.compat import COLORS
+
+    missing = sorted(
+        {
+            f"COLORS.{name}  <- {path}"
+            for path in [*pathlib.Path("cogs").rglob("*.py"), *pathlib.Path("bot").rglob("*.py")]
+            if not re.search(r"^COLORS\s*=", (text := path.read_text()), re.M)  # own COLORS dict
+            for name in re.findall(r"\bCOLORS\.([A-Za-z_]+)", text)
+            if not hasattr(COLORS, name)
+        }
+    )
+    assert not missing, "\n".join(missing)
+
+
+async def test_every_economy_command_runs_one_at_a_time_per_person(monkeypatch):
+    """Two quick `daily` (or `work`, `sell`...) both paid out in slug; each economy
+    command now allows one run per person at a time."""
+    import pkgutil
+
+    from discord.ext import commands
+
+    import cogs
+    from bot.main import Alfred
+
+    monkeypatch.setenv("DISCORD_TOKEN", "t")
+    monkeypatch.setenv("POSTGRES_PASSWORD", "p")
+    bot = Alfred(config.load())
+    for mod in pkgutil.iter_modules(cogs.__path__, "cogs."):
+        await bot.load_extension(mod.name)
+    eco = [c for c in bot.walk_commands() if c.cog_name == "Economy"]
+    assert len(eco) > 100
+    unguarded = [c.qualified_name for c in eco if c._max_concurrency is None]
+    assert not unguarded, unguarded
+    assert all(c._max_concurrency.per is commands.BucketType.user for c in eco)
+    await bot.close()

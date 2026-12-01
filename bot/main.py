@@ -12,7 +12,7 @@ from discord.ext import commands
 import cogs
 from bot import command_sync, config, db, errors, net, squall
 from bot.context import Context, LockSettings
-from bot.slug.memstore import MemoryRedis, RateLimiter
+from bot.slug.memstore import MemoryRedis, NoAssetCache, RateLimiter, UserCache
 
 log = logging.getLogger("alfred")
 
@@ -40,6 +40,9 @@ class Alfred(commands.Bot):
         # What slug-derived code expects from slug's bot (see bot/slug/memstore.py).
         self.redis = MemoryRedis()
         self.ratelimiter = RateLimiter()
+        self.user_cache = UserCache(self)
+        self.asset_cache = NoAssetCache()
+        self.cluster_id = 0  # slug ran several processes; Alfred is one
         self.ipc = None  # slug's dashboard link; its callers check for None
         self.pool = None
         self.db = None  # same pool; the name slug-derived cogs use

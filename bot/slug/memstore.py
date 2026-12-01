@@ -3,7 +3,7 @@
 import fnmatch
 import random
 import time
-from collections import deque
+from collections import OrderedDict, deque
 
 
 class MemoryRedis:
@@ -180,3 +180,49 @@ class RateLimiter:
             for k in [k for k, v in self._hits.items() if not v or now - v[-1] >= 3600]:
                 del self._hits[k]
         return False
+
+
+class UserCache:
+    """slug's TieredUserCache (memory + disk), memory only: user id -> the small dict
+    slug's code reads (id, name, global_name, discriminator, avatar, bot)."""
+
+    def __init__(self, bot, maxsize: int = 5000):
+        self.bot = bot
+        self.maxsize = maxsize
+        self._data: OrderedDict[int, dict] = OrderedDict()
+
+    def put(self, user) -> None:
+        self._data[user.id] = {
+            "id": user.id,
+            "name": user.name,
+            "global_name": getattr(user, "global_name", None),
+            "discriminator": str(user.discriminator),
+            "avatar": getattr(user.avatar, "key", None),  # the avatar hash, as slug stored it
+            "bot": user.bot,
+        }
+        self._data.move_to_end(user.id)
+        while len(self._data) > self.maxsize:
+            self._data.popitem(last=False)
+
+    async def put_async(self, user) -> None:
+        self.put(user)
+
+    async def get(self, user_id: int) -> dict | None:
+        if user_id in self._data:
+            self._data.move_to_end(user_id)
+            return self._data[user_id]
+        user = self.bot.get_user(user_id)
+        if user is None:
+            try:
+                user = await self.bot.fetch_user(user_id)
+            except Exception:  # noqa: BLE001 - unknown or deleted users read as None, as in slug
+                return None
+        self.put(user)
+        return self._data[user_id]
+
+
+class NoAssetCache:
+    """slug mirrored avatars to its own CDN; Alfred links Discord's directly."""
+
+    async def cache_user(self, user) -> None:
+        return None

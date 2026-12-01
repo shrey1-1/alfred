@@ -34,6 +34,8 @@ def user_message(error: Exception) -> str | None:
             return "That command is for the bot owner."
         case commands.CommandOnCooldown():
             return f"Slow down. Try again in {error.retry_after:.0f}s."
+        case commands.MaxConcurrencyReached():
+            return "You're already running that. Wait for it to finish."
         case UserError() | commands.UserInputError():
             return str(error)
         case commands.CheckFailure() | app_commands.CheckFailure():

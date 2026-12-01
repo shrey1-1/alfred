@@ -518,6 +518,61 @@ def user_card(payload: dict, avatar) -> bytes:
     return png(im)
 
 
+def price_chart(
+    prices: list[float], labels: list[str], line_hex: str, width: int = 900, height: int = 320
+) -> bytes:
+    """Share price history: filled line, high and low marked, dollar axis.
+    (slug's shares module drew this with matplotlib and numpy.)"""
+    im = Image.new("RGBA", (width, height), (18, 18, 20, 255))
+    draw = ImageDraw.Draw(im)
+    x0, y0, x1, y1 = 92, 34, width - 28, height - 48
+    low, high = min(prices), max(prices)
+    pad = (high - low) * 0.12 or max(abs(high) * 0.05, 1.0)
+    lo, hi = low - pad, high + pad
+    line = color(line_hex, ACCENT)
+    for i in range(5):
+        y = y1 - (y1 - y0) * i / 4
+        draw.line((x0, y, x1, y), fill=(42, 43, 48), width=1)
+        draw.text(
+            (x0 - 10, y),
+            f"${int(lo + (hi - lo) * i / 4):,}",
+            font=font(13),
+            fill=MUTED,
+            anchor="rm",
+        )
+    step = (x1 - x0) / max(len(prices) - 1, 1)
+    pts = [(x0 + i * step, y1 - (y1 - y0) * (v - lo) / (hi - lo)) for i, v in enumerate(prices)]
+    layer = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    ImageDraw.Draw(layer).polygon([(pts[0][0], y1), *pts, (pts[-1][0], y1)], fill=line + (40,))
+    im.alpha_composite(layer)
+    draw = ImageDraw.Draw(im)
+    if len(pts) > 1:
+        draw.line(pts, fill=line, width=3, joint="curve")
+    if len(pts) <= 40:
+        for x, y in pts:
+            draw.ellipse((x - 4, y - 4, x + 4, y + 4), fill=TEXT, outline=line, width=2)
+    hi_i, lo_i = prices.index(high), prices.index(low)
+    draw.text(
+        (pts[hi_i][0], pts[hi_i][1] - 12),
+        f"${int(high):,}",
+        font=font(13, True),
+        fill=TEXT,
+        anchor="mb",
+    )
+    if lo_i != hi_i:
+        draw.text(
+            (pts[lo_i][0], pts[lo_i][1] + 12),
+            f"${int(low):,}",
+            font=font(13),
+            fill=MUTED,
+            anchor="mt",
+        )
+    for i, label in enumerate(labels):
+        if label:
+            draw.text((x0 + i * step, y1 + 14), label, font=font(12), fill=MUTED, anchor="mt")
+    return png(im)
+
+
 # --- what slug's call sites ask for ----------------------------------------------
 
 

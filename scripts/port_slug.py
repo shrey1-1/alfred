@@ -30,6 +30,7 @@ REWRITES = [
     (r"\bextensions\.features\.leveling\b", "cogs.setup.leveling"),
     (r"\bextensions\.cogs\.stats\b", "cogs.stats"),
     (r"\bbot\.utilities\.arsenal\.period\b", "bot.slug.period"),
+    (r"\bextensions\.cogs\.eco\b", "cogs.economy"),
     (r"\blib\.parser\b", "bot.slug.parser"),
     (r"\bbot\.utilities\.runtime\.log_buffer\b", "bot.slug.log_buffer"),
     (r"\bbot\.utilities\.runtime\.squall\b", "bot.slug.squall_client"),
@@ -42,7 +43,7 @@ REWRITES = [
 TO_COMPAT = re.compile(
     r"^(\s*)from (bot\.(?:utilities|pipeline|ui|logger|checks)[\w.]*|bot\.slug(?=\s+import)"
     r"|settings[\w.]*|lib\.regex"
-    r"|extensions\.cogs\.(?:mod|eco)[\w.]*) import",
+    r"|extensions\.cogs\.mod[\w.]*) import",
     re.M,
 )
 LEFTOVER = re.compile(

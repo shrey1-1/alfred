@@ -101,6 +101,7 @@ class COLORS:
     APPROVE = discord.Color.green()
     WARN = discord.Color.gold()
     ERROR = discord.Color.red()
+    DENY = discord.Color.red()
 
 
 class EMOJIS:
@@ -123,9 +124,69 @@ class EMOJIS:
         PLUS = "➕"
         TRASH = "🗑️"
         WEBSITE = "🌐"
+        COOLDOWN = "⏱️"
+        HOURGLASS = "⌛"
 
     class SYSTEM:
         LOADING = "⏳"
+
+    class PROGRESS:  # economy progress bars: left end, filled, empty, right end
+        one = ""
+        two = "▰"
+        three = "▱"
+        four = ""
+
+    class ECONOMY:  # slug used its own custom emoji; standard ones stand in
+        WALLET = "👛"
+        BANK = "🏦"
+        CASH = "💵"
+        MONEY = "💰"
+        CC = "💳"
+        DAILY = "📅"
+        SALARY = "💼"
+        WORK = "🛠️"
+        BEG = "🙏"
+        CRIME = "🦹"
+        ROB = "🥷"
+        PICKPOCKET = "🫳"
+        PATROL = "🚓"
+        SHIELD = "🛡️"
+        SEARCH = "🔍"
+        EXPLORE = "🧭"
+        ADVENTURE = "🗺️"
+        SCAVENGE = "🗑️"
+        FORAGE = "🍄"
+        HARVEST = "🌾"
+        CHOP = "🪓"
+        MINE = "⛏️"
+        DIG = "🕳️"
+        FISH = "🎣"
+        HUNT = "🏹"
+        CRAFT = "🔨"
+        LAB = "🧪"
+        TREASURE = "🪙"
+        LOOT = "🎁"
+        GIFT = "🎀"
+        SHOP = "🛒"
+        BUSINESS = "🏢"
+        INVESTMENT = "📈"
+        SHARE = "📊"
+        LEVEL_UP = "⬆️"
+        VOTE = "🗳️"
+        GAMBLING_COIN = "🪙"
+        GAMBLING_DICE = "🎲"
+        GAMBLING_CHIPS = "🎰"
+        GAMBLING_GEM = "💎"
+        GAMBLING_BOMB = "💣"
+        GAMBLING_MINES = "💣"
+        GAMBLING_EXPLODE = "💥"
+        GAMBLING_UP = "🔼"
+        GAMBLING_DOWN = "🔽"
+        GAMBLING_TREND = "📉"
+        GAMBLING_CHART = "📊"
+        GAMBLING_ROULETTERED = "🔴"
+        GAMBLING_ROULETTEBLACK = "⚫"
+        GAMBLING_ROULETTEGREEN = "🟢"
 
 
 async def tr(key: str, locale: str | None = None, **kwargs) -> str:
@@ -1431,6 +1492,19 @@ async def get_user_tier(*_a, **_k):
 
 
 get_guild_tier = get_effective_tier = get_user_tier
+
+# Paid-tier economy bonuses (slug's "Apex" donors, top.gg voters). Alfred has no tiers:
+# nobody is Apex (get_user_tier never returns 2), nobody earns a donor multiplier, and
+# nothing is locked behind voting.
+TIER_APEX = 2
+
+
+async def get_eco_multiplier(*_a, **_k) -> float:
+    return 1.0
+
+
+async def check_voted_or_donor(*_a, **_k) -> bool:
+    return True
 
 
 async def get_limit(*_a, **_k):
