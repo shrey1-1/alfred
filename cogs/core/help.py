@@ -27,9 +27,30 @@ def summary(cmd: commands.Command) -> str:
 
 
 def line(prefix: str, cmd: commands.Command) -> str:
-    subs = len(visible(cmd.commands)) if isinstance(cmd, commands.Group) else 0
-    more = f" *(+{subs} subcommands)*" if subs else ""
-    return f"`{prefix}{cmd.qualified_name}` — {summary(cmd)}{more}"
+    return f"`{prefix}{cmd.qualified_name}` — {summary(cmd)}"
+
+
+def every(cmds) -> list[commands.Command]:
+    """The commands and all their subcommands, every level deep, each under its parent."""
+    out = []
+    for c in visible(cmds):
+        out.append(c)
+        if isinstance(c, commands.Group):
+            out += every(c.commands)
+    return out
+
+
+def pack(lines: list[str], limit: int) -> list[list[str]]:
+    """Group lines into pages of at most PER_PAGE lines and `limit` characters."""
+    pages, page, size = [], [], 0
+    for text in lines:
+        text = text[: limit - 1]
+        if page and (len(page) == PER_PAGE or size + len(text) + 1 > limit):
+            pages.append(page)
+            page, size = [], 0
+        page.append(text)
+        size += len(text) + 1
+    return pages + [page] if page else pages
 
 
 def categories(bot: commands.Bot) -> list[tuple[str, commands.Cog, list]]:
@@ -62,12 +83,11 @@ def overview(bot, prefix: str) -> discord.Embed:
 
 
 def category_pages(name: str, prefix: str, cmds) -> list[discord.Embed]:
-    lines = [line(prefix, c) for c in cmds]
-    chunks = [lines[i : i + PER_PAGE] for i in range(0, len(lines), PER_PAGE)]
+    chunks = pack([line(prefix, c) for c in every(cmds)], 4096)
     pages = []
     for i, chunk in enumerate(chunks, 1):
         e = discord.Embed(title=name, description="\n".join(chunk), color=discord.Color.blurple())
-        e.set_footer(text=f"Page {i}/{len(chunks)} · {prefix}help <command> for subcommands")
+        e.set_footer(text=f"Page {i}/{len(chunks)} · {prefix}help <command> for details")
         pages.append(e)
     return pages
 
@@ -86,16 +106,13 @@ def command_pages(prefix: str, cmd: commands.Command) -> list[discord.Embed]:
         head.add_field(
             name="Example", value=f"`{prefix}{cmd.qualified_name} {cmd.brief}`", inline=False
         )
-    subs = visible(cmd.commands) if isinstance(cmd, commands.Group) else []
+    subs = every(cmd.commands) if isinstance(cmd, commands.Group) else []
     if not subs:
         return [head]
-    lines = [line(prefix, c) for c in subs]
     pages = []
-    for i in range(0, len(lines), PER_PAGE):
+    for i, chunk in enumerate(pack([line(prefix, c) for c in subs], 1024)):
         e = head.copy() if i == 0 else discord.Embed(title=head.title, color=head.color)
-        e.add_field(
-            name="Subcommands", value="\n".join(lines[i : i + PER_PAGE])[:1024], inline=False
-        )
+        e.add_field(name="Subcommands", value="\n".join(chunk), inline=False)
         pages.append(e)
     for n, e in enumerate(pages, 1):
         e.set_footer(text=f"Page {n}/{len(pages)}")

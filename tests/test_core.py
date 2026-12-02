@@ -156,12 +156,22 @@ async def test_help_lists_every_command_within_discord_limits(monkeypatch):
         for page in h.category_pages(name, "?", cmds):
             ok(page)
             listed |= {
-                c.qualified_name for c in cmds if f"`?{c.qualified_name}`" in page.description
+                c.qualified_name
+                for c in h.every(cmds)
+                if f"`?{c.qualified_name}`" in page.description
             }
     for cmd in bot.walk_commands():
         if not cmd.hidden:
             for page in h.command_pages("?", cmd):
                 ok(page)
+    # every visible command at every depth is on some category page
+    hidden = lambda c: c.hidden or (c.parent is not None and hidden(c.parent))  # noqa: E731
+    assert listed == {c.qualified_name for c in bot.walk_commands() if not hidden(c)}
+    # and a group's page lists all of its nested subcommands
+    ticket = "\n".join(
+        f.value for p in h.command_pages("?", bot.get_command("ticket")) for f in p.fields
+    )
+    assert "`?ticket option trainee add`" in ticket
     top = {c.qualified_name for c in bot.commands if not c.hidden}
     assert top <= listed, top - listed  # every top-level command appears in a category
     picker = h.CategoryPicker(bot)
