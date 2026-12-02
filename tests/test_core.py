@@ -748,3 +748,44 @@ def test_list_members_ordering():
     assert order_members([a, b, c], "new") == [c, b, a]
     assert order_members([a, b, c], "old") == [a, b, c]
     assert order_members([a, b, c], "az") == [b, a, c]
+
+
+async def test_admins_can_run_selftest_one_at_a_time(monkeypatch):
+    from types import SimpleNamespace
+
+    import discord
+    from discord.ext import commands
+
+    from bot.main import Alfred
+    from cogs.core import Core
+
+    monkeypatch.setenv("DISCORD_TOKEN", "t")
+    monkeypatch.setenv("POSTGRES_PASSWORD", "p")
+    bot = Alfred(config.load())
+    await bot.add_cog(Core(bot))
+    cmd = bot.get_command("selftest")
+    assert not cmd.hidden  # admins can find it in help
+    assert cmd._max_concurrency.per is commands.BucketType.guild
+
+    async def allowed(*, admin: bool, owner: bool) -> bool:
+        async def is_owner(_user):
+            return owner
+
+        monkeypatch.setattr(bot, "is_owner", is_owner)
+        perms = SimpleNamespace(administrator=admin)
+        ctx = SimpleNamespace(
+            bot=bot,
+            author=SimpleNamespace(id=1),
+            guild=object(),
+            permissions=perms,
+            channel=SimpleNamespace(permissions_for=lambda _m: perms),
+        )
+        try:  # all of the command's checks: server-only and owner-or-admin
+            return all([await discord.utils.maybe_coroutine(c, ctx) for c in cmd.checks])
+        except commands.CheckFailure:
+            return False
+
+    assert await allowed(admin=True, owner=False)
+    assert await allowed(admin=False, owner=True)
+    assert not await allowed(admin=False, owner=False)
+    await bot.close()

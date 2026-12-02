@@ -109,14 +109,16 @@ class Core(commands.Cog):
 
     # --- owner ----------------------------------------------------------
 
-    @commands.command(name="selftest", hidden=True)
-    @commands.is_owner()
+    @commands.command(name="selftest")
+    @commands.check_any(commands.is_owner(), commands.has_permissions(administrator=True))
     @commands.guild_only()
+    # One run per server at a time: a second `full` run would delete the first's sandbox.
+    @commands.max_concurrency(1, per=commands.BucketType.guild, wait=False)
     async def selftest_(self, ctx: commands.Context, *, mode: str = ""):
-        """Test commands that haven't passed a self-test yet and report which ones crash.
-        Use a test channel. `selftest full` also runs setup/config commands against a
-        temporary sandbox; add `all` (`selftest all`, `selftest full all`) to re-check
-        everything."""
+        """Test commands that haven't passed a self-test yet and report which ones crash
+        (server admins and the bot owner). Use a test channel. `selftest full` also runs
+        setup/config commands against a temporary sandbox; add `all` (`selftest all`,
+        `selftest full all`) to re-check everything."""
         words = set(mode.lower().split())
         await selftest(ctx, full="full" in words, everything="all" in words)
 
