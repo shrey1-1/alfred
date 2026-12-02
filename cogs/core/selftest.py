@@ -13,6 +13,7 @@ always run. Commands aimed at members (ban, kick, mute, jail, ...) are never run
 import asyncio
 import copy
 import logging
+import re
 import traceback
 
 import discord
@@ -313,6 +314,12 @@ def field_text(lines: list[str]) -> str:
     return text[: FIELD_LIMIT - len(MORE)].rsplit("\n", 1)[0] + MORE
 
 
+def redact(line: str) -> str:
+    """A failure line without the error message, for admins who aren't the bot owner:
+    error text can name tables and internals. The full line is in the bot log."""
+    return re.sub(r" — (\w+):.*$", r" — \1 (details in the bot log)", line, flags=re.S)
+
+
 def untested(cmds, scenarios, passed: set[str]):
     """What hasn't passed a self-test yet. Keys are a command's name, or a scenario line
     as written in SCENARIOS. A scenario runs again whole if any of its lines is new or
@@ -324,6 +331,7 @@ def untested(cmds, scenarios, passed: set[str]):
 
 
 async def selftest(ctx: commands.Context, full: bool = False, everything: bool = False) -> None:
+    owner = await ctx.bot.is_owner(ctx.author)
     db = ctx.bot.db
     passed = set()
     if not everything:
@@ -401,6 +409,8 @@ async def selftest(ctx: commands.Context, full: bool = False, everything: bool =
     for name in ("failed", "timeout", "skipped"):
         lines = results[name]
         if lines:
+            if name == "failed" and not owner:
+                lines = [redact(line) for line in lines]
             e.add_field(name=name.title(), value=field_text(lines), inline=False)
     log.info("selftest results: %s", {k: len(v) for k, v in results.items()})
     for name in ("failed", "timeout", "skipped"):

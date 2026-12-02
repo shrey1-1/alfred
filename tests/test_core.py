@@ -789,3 +789,11 @@ async def test_admins_can_run_selftest_one_at_a_time(monkeypatch):
     assert await allowed(admin=False, owner=True)
     assert not await allowed(admin=False, owner=False)
     await bot.close()
+
+
+def test_selftest_hides_error_details_from_non_owners():
+    from cogs.core.selftest import redact
+
+    line = '`level config` — UndefinedColumnError: column "secret_col" does not exist'
+    assert redact(line) == "`level config` — UndefinedColumnError (details in the bot log)"
+    assert redact("`ping`") == "`ping`"  # nothing to hide
