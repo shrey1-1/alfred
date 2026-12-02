@@ -11,6 +11,7 @@ NAMES = {  # cog class name -> what users see
     "Moderation": "Moderation",
     "ModTools": "Server tools",
     "Setup": "Server setup",
+    "Info": "Server info",
 }
 
 

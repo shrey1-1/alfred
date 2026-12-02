@@ -216,5 +216,13 @@ those stay exact under simultaneous use. Games are in `cogs/games/` (engines in
 - [ ] `?hug @alt`: a GIF with "Anime · via nekos.best" in the footer → `cogs/roleplay/roleplay.py` `fetch_gif`
 - [ ] `?poll 1h Pizza? | Margherita | Pepperoni` posts a Discord poll that closes in an hour → `cogs/games/fun.py` `poll`
 
+## Server info (untested)
+All in `cogs/info/info.py` (from slug's misc cog, plus `list members`).
+- [ ] `?list members`, `?list members az`, `?list members old`: every member, paged, with join dates
+- [ ] `?list roles`, `?list inrole @Role`, `?roleinfo @Role`
+- [ ] `?list bots`, `?list admins`, `?list noroles`, `?list invc`, `?list boosters`
+- [ ] `?list bans` (needs Ban Members), `?list invites`, `?list emojis`, `?list stickers`
+- [ ] `?membercount` and `/membercount`
+
 ## Restart and shutdown
 - [ ] `docker compose restart bot`: no `never awaited` or `Traceback` in `docker compose logs --since 2m bot` → each cog's `cog_unload` / `cog_load`

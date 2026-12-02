@@ -697,3 +697,17 @@ def test_poll_parsing_follows_discords_limits():
     assert isinstance(parse_poll("q | " + " | ".join(str(i) for i in range(11))), str)
     assert isinstance(parse_poll("q | " + "x" * 56 + " | b"), str)
     assert isinstance(parse_poll("   "), str)
+
+
+def test_list_members_ordering():
+    from datetime import UTC, datetime
+    from types import SimpleNamespace as Member
+
+    from cogs.info.info import order_members
+
+    a = Member(display_name="bob", joined_at=datetime(2026, 1, 1, tzinfo=UTC))
+    b = Member(display_name="Alice", joined_at=datetime(2026, 6, 1, tzinfo=UTC))
+    c = Member(display_name="carol", joined_at=None)  # unknown join date counts as now
+    assert order_members([a, b, c], "new") == [c, b, a]
+    assert order_members([a, b, c], "old") == [a, b, c]
+    assert order_members([a, b, c], "az") == [b, a, c]
