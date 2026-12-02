@@ -46,6 +46,9 @@ class Info(Cog):
     def __init__(self, bot):
         self.bot = bot
 
+    async def cog_check(self, ctx: Context) -> bool:
+        return ctx.guild is not None  # every command here describes a server
+
     @group(name="list", aliases=["l"], invoke_without_command=True)
     async def list(self, ctx: Context):
         await ctx.send_help(ctx.command)
@@ -219,6 +222,7 @@ class Info(Cog):
         return await paginator.start()
 
     @list.command(aliases=["gi"], description="View all server invites")
+    @FakePerms("manage_guild")  # invite codes can be private (staff invites)
     async def guildinvites(self, ctx: Context):
         invites = await ctx.guild.invites()
         if not invites:

@@ -153,32 +153,69 @@ async def test_help_lists_every_command_within_discord_limits(monkeypatch):
     ok(h.overview(bot, "?"))
     listed = set()
     for name, _, cmds in h.categories(bot):
-        for page in h.category_pages(name, "?", cmds):
-            ok(page)
+        # a category page lists its main commands, 25 at a time (one dropdown's worth)
+        for page in range(-(-len(cmds) // h.CHUNK)):
+            embed = h.category_page(name, "?", cmds, page)
+            ok(embed)
             listed |= {
-                c.qualified_name
-                for c in h.every(cmds)
-                if f"`?{c.qualified_name}`" in page.description
+                c.qualified_name for c in cmds if f"`?{c.qualified_name}`" in embed.description
             }
-    for cmd in bot.walk_commands():
-        if not cmd.hidden:
-            for page in h.command_pages("?", cmd):
-                ok(page)
-    # every visible command at every depth is on some category page
+        # a main command's page lists everything under it, every level deep
+        for cmd in cmds:
+            for embed in h.command_pages("?", cmd):
+                ok(embed)
+                text = "\n".join(f.value for f in embed.fields)
+                listed |= {
+                    c.qualified_name for c in h.every([cmd]) if f"`?{c.qualified_name}`" in text
+                }
     hidden = lambda c: c.hidden or (c.parent is not None and hidden(c.parent))  # noqa: E731
     assert listed == {c.qualified_name for c in bot.walk_commands() if not hidden(c)}
-    # and a group's page lists all of its nested subcommands
-    ticket = "\n".join(
-        f.value for p in h.command_pages("?", bot.get_command("ticket")) for f in p.fields
-    )
-    assert "`?ticket option trainee add`" in ticket
-    top = {c.qualified_name for c in bot.commands if not c.hidden}
-    assert top <= listed, top - listed  # every top-level command appears in a category
-    picker = h.CategoryPicker(bot)
-    assert len(picker.options) <= 25
-    for opt in picker.options:  # Discord's limits for select options
-        assert 1 <= len(opt.value) <= 100 and 1 <= len(opt.label) <= 100
-        assert opt.description is None or len(opt.description) <= 100
+    await bot.close()
+
+
+async def test_help_browses_category_then_command(monkeypatch):
+    """Choose a category, then one of its main commands, then see all of its
+    subcommands; Back returns to the category."""
+    import pkgutil
+
+    import discord
+
+    import cogs
+    from bot.main import Alfred
+    from cogs.core import help as h
+
+    monkeypatch.setenv("DISCORD_TOKEN", "t")
+    monkeypatch.setenv("POSTGRES_PASSWORD", "p")
+    bot = Alfred(config.load())
+    for mod in pkgutil.iter_modules(cogs.__path__, "cogs."):
+        await bot.load_extension(mod.name)
+
+    def selects(view):
+        return [i for i in view.children if isinstance(i, discord.ui.Select)]
+
+    def buttons(view):
+        return {i.label: i for i in view.children if isinstance(i, discord.ui.Button)}
+
+    view = h.HelpView(bot, 1, "?")
+    view.render()
+    assert len(selects(view)) == 1  # overview: only the category dropdown
+
+    view.open_category("Economy")  # 70 main commands: more than one dropdown holds
+    view.render()
+    category, commands_ = selects(view)
+    assert len(commands_.options) == h.CHUNK and "1-25 of" in commands_.placeholder
+    assert set(buttons(view)) == {"◀", "▶"} and buttons(view)["◀"].disabled
+
+    view.open_command(bot.get_command("ticket option trainee"))  # deep in another category
+    embed = view.render()
+    assert view.category == "Server setup"
+    assert "Back to Server setup" in buttons(view)
+    assert "`?ticket option trainee add`" in "\n".join(f.value for f in embed.fields)
+    for select in selects(view):  # Discord's limits for select options
+        assert len(select.options) <= 25
+        for opt in select.options:
+            assert 1 <= len(opt.value) <= 100 and 1 <= len(opt.label) <= 100
+            assert opt.description is None or len(opt.description) <= 100
     await bot.close()
 
 

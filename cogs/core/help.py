@@ -83,14 +83,23 @@ def overview(bot, prefix: str) -> discord.Embed:
     return e
 
 
-def category_pages(name: str, prefix: str, cmds) -> list[discord.Embed]:
-    chunks = pack([line(prefix, c) for c in every(cmds)], 4096)
-    pages = []
-    for i, chunk in enumerate(chunks, 1):
-        e = discord.Embed(title=name, description="\n".join(chunk), color=discord.Color.blurple())
-        e.set_footer(text=f"Page {i}/{len(chunks)} · {prefix}help <command> for details")
-        pages.append(e)
-    return pages
+CHUNK = 25  # Discord's limit for options in one dropdown
+
+
+def subcount(cmd: commands.Command) -> int:
+    return len(every(cmd.commands)) if isinstance(cmd, commands.Group) else 0
+
+
+def category_page(name: str, prefix: str, cmds, page: int) -> discord.Embed:
+    """One page of a category: up to 25 main commands, matching the command dropdown."""
+    pages = max(1, -(-len(cmds) // CHUNK))
+    lines = []
+    for c in cmds[page * CHUNK : (page + 1) * CHUNK]:
+        n = subcount(c)
+        lines.append((line(prefix, c) + (f" *(+{n} subcommands)*" if n else ""))[:160])
+    e = discord.Embed(title=name, description="\n".join(lines), color=discord.Color.blurple())
+    e.set_footer(text=f"Page {page + 1}/{pages} · pick a command below to see all its subcommands")
+    return e
 
 
 def command_pages(prefix: str, cmd: commands.Command) -> list[discord.Embed]:
@@ -121,20 +130,18 @@ def command_pages(prefix: str, cmd: commands.Command) -> list[discord.Embed]:
 
 
 class HelpView(discord.ui.View):
-    """Category dropdown plus page buttons. Only the person who asked can use it."""
+    """Pick a category, then one of its main commands, then page through everything
+    under it. Only the person who asked can use it."""
 
-    def __init__(self, bot, author_id: int, prefix: str, pages: list[discord.Embed], picker: bool):
+    def __init__(self, bot, author_id: int, prefix: str):
         super().__init__(timeout=300)
         self.bot, self.author_id, self.prefix = bot, author_id, prefix
-        self.pages, self.index = pages, 0
-        if picker:
-            self.add_item(CategoryPicker(bot))
-        self._sync()
-
-    def _sync(self):
-        multi = len(self.pages) > 1
-        self.prev.disabled = not multi or self.index == 0
-        self.next.disabled = not multi or self.index == len(self.pages) - 1
+        self.category: str | None = None
+        self.cmds: list[commands.Command] = []
+        self.page = 0  # which 25 main commands the category shows
+        self.command: commands.Command | None = None
+        self.pages = [overview(bot, prefix)]
+        self.index = 0
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.author_id:
@@ -144,39 +151,124 @@ class HelpView(discord.ui.View):
             return False
         return True
 
-    async def show(self, interaction: discord.Interaction, pages=None):
-        if pages is not None:
-            self.pages, self.index = pages, 0
-        self._sync()
-        await interaction.response.edit_message(embed=self.pages[self.index], view=self)
+    # --- where we are ---------------------------------------------------------
 
-    @discord.ui.button(label="◀", style=discord.ButtonStyle.grey, row=1)
-    async def prev(self, interaction: discord.Interaction, _):
-        self.index -= 1
-        await self.show(interaction)
+    def open_overview(self) -> None:
+        self.category, self.cmds, self.command = None, [], None
+        self.pages, self.index = [overview(self.bot, self.prefix)], 0
 
-    @discord.ui.button(label="▶", style=discord.ButtonStyle.grey, row=1)
-    async def next(self, interaction: discord.Interaction, _):
-        self.index += 1
-        await self.show(interaction)
+    def open_category(self, name: str, page: int = 0) -> None:
+        self.category = name
+        self.cmds = next(c for n, _, c in categories(self.bot) if n == name)
+        self.page, self.command = page, None
+        self.pages, self.index = [category_page(name, self.prefix, self.cmds, page)], 0
+
+    def open_command(self, cmd: commands.Command) -> None:
+        root = cmd.root_parent or cmd
+        name = next((n for n, cog, _ in categories(self.bot) if cog is root.cog), None)
+        if name and name != self.category:
+            self.open_category(name)
+        if self.cmds and root in self.cmds:
+            self.page = self.cmds.index(root) // CHUNK
+        self.command = cmd
+        self.pages, self.index = command_pages(self.prefix, cmd), 0
+
+    # --- what's on screen -------------------------------------------------------
+
+    def render(self) -> discord.Embed:
+        self.clear_items()
+        self.add_item(CategoryPicker(self))
+        if self.category:
+            self.add_item(CommandPicker(self))
+        if self.command:
+            self._button("◀", self.index > 0, lambda: setattr(self, "index", self.index - 1))
+            self._button(
+                "▶",
+                self.index < len(self.pages) - 1,
+                lambda: setattr(self, "index", self.index + 1),
+            )
+            self._button(
+                f"Back to {self.category}",
+                True,
+                lambda: self.open_category(self.category, self.page),
+            )
+        elif self.category and len(self.cmds) > CHUNK:
+            last = (len(self.cmds) - 1) // CHUNK
+            self._button(
+                "◀", self.page > 0, lambda: self.open_category(self.category, self.page - 1)
+            )
+            self._button(
+                "▶", self.page < last, lambda: self.open_category(self.category, self.page + 1)
+            )
+        return self.pages[self.index]
+
+    def _button(self, label: str, enabled: bool, action) -> None:
+        button = discord.ui.Button(
+            label=label, style=discord.ButtonStyle.grey, row=2, disabled=not enabled
+        )
+
+        async def callback(interaction: discord.Interaction):
+            action()
+            await self.update(interaction)
+
+        button.callback = callback
+        self.add_item(button)
+
+    async def update(self, interaction: discord.Interaction) -> None:
+        await interaction.response.edit_message(embed=self.render(), view=self)
 
 
 class CategoryPicker(discord.ui.Select):
-    def __init__(self, bot):
-        options = [discord.SelectOption(label="Overview", value=OVERVIEW)]
-        options += [
-            discord.SelectOption(label=name, value=name, description=f"{total(cmds)} commands")
-            for name, _, cmds in categories(bot)
+    def __init__(self, view: HelpView):
+        options = [
+            discord.SelectOption(label="Overview", value=OVERVIEW, default=view.category is None)
         ]
-        super().__init__(placeholder="Pick a category", options=options[:25], row=0)
+        options += [
+            discord.SelectOption(
+                label=name,
+                value=name,
+                description=f"{total(cmds)} commands",
+                default=name == view.category,
+            )
+            for name, _, cmds in categories(view.bot)
+        ]
+        super().__init__(placeholder="Pick a category", options=options[:CHUNK], row=0)
 
     async def callback(self, interaction: discord.Interaction):
         view: HelpView = self.view
-        choice = self.values[0]
-        if choice == OVERVIEW:
-            return await view.show(interaction, [overview(view.bot, view.prefix)])
-        cmds = next(c for n, _, c in categories(view.bot) if n == choice)
-        await view.show(interaction, category_pages(choice, view.prefix, cmds))
+        if self.values[0] == OVERVIEW:
+            view.open_overview()
+        else:
+            view.open_category(self.values[0])
+        await view.update(interaction)
+
+
+class CommandPicker(discord.ui.Select):
+    def __init__(self, view: HelpView):
+        start = view.page * CHUNK
+        chunk = view.cmds[start : start + CHUNK]
+        options = [
+            discord.SelectOption(
+                label=c.name[:100],
+                value=c.qualified_name,
+                description=(f"+{subcount(c)} subcommands · " if subcount(c) else "")
+                + summary(c)[:70],
+                default=view.command is not None
+                and (view.command.root_parent or view.command) is c,
+            )
+            for c in chunk
+        ]
+        span = (
+            f" ({start + 1}-{start + len(chunk)} of {len(view.cmds)})"
+            if len(view.cmds) > CHUNK
+            else ""
+        )
+        super().__init__(placeholder=f"Pick a command{span}", options=options, row=1)
+
+    async def callback(self, interaction: discord.Interaction):
+        view: HelpView = self.view
+        view.open_command(view.bot.get_command(self.values[0]))
+        await view.update(interaction)
 
 
 async def send_help(ctx: commands.Context, query: str | None) -> None:
@@ -187,23 +279,16 @@ async def send_help(ctx: commands.Context, query: str | None) -> None:
             ctx.guild and await bot.settings.get(ctx.guild.id, "prefix")
         ) or bot.DEFAULT_PREFIX
 
+    view = HelpView(bot, ctx.author.id, prefix)
     if query:
         query = query.strip().removeprefix(prefix)
         cmd = bot.get_command(query)
-        if cmd is None or cmd.hidden:
+        if cmd is not None and not cmd.hidden:
+            view.open_command(cmd)
+        else:
             # A category name works too: "help moderation".
-            match = next((c for c in categories(bot) if c[0].lower() == query.lower()), None)
+            match = next((n for n, _, _ in categories(bot) if n.lower() == query.lower()), None)
             if match is None:
                 return await ctx.send(f"No command or category called `{query}`.", ephemeral=True)
-            pages, picker = category_pages(match[0], prefix, match[2]), True
-        else:
-            pages, picker = command_pages(prefix, cmd), False
-    else:
-        pages, picker = [overview(bot, prefix)], True
-
-    view = HelpView(bot, ctx.author.id, prefix, pages, picker)
-    if not picker and len(pages) == 1:
-        view = None  # a single command page needs no controls
-    await ctx.send(embed=pages[0], view=view, ephemeral=True) if view else await ctx.send(
-        embed=pages[0], ephemeral=True
-    )
+            view.open_category(match)
+    await ctx.send(embed=view.render(), view=view, ephemeral=True)

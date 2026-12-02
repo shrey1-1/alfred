@@ -33,7 +33,7 @@ Log tip: `docker compose logs --since 10m bot | grep -E "ERROR|Traceback"` shows
 
 ## Phase 0: Core
 - [ ] `?ping` and `/ping` → both reply → `cogs/core/__init__.py`
-- [ ] `?help`: four categories with counts; the dropdown opens each; ◀ ▶ page through Server setup → `cogs/core/help.py`
+- [ ] `?help`: pick a category, then a main command from the second dropdown: its page lists every subcommand at every level; ◀ ▶ page; Back returns to the category; categories with more than 25 main commands (Economy) page their dropdown → `cogs/core/help.py`
 - [ ] `?help jail` lists the jail subcommands; `?help emoji add` shows `many`; `?help moderation` opens that category → `cogs/core/help.py`
 - [ ] `/help` works the same; someone else can't click your help buttons → `cogs/core/help.py`
 - [ ] `?prefix !`: `!ping` works and `?ping` doesn't; `!prefix reset` puts it back → `cogs/core/__init__.py` · `guild_settings`
