@@ -94,6 +94,8 @@ class GiveawayMixin(MixinMeta):
     def _giveaway_start(
         self,
     ) -> None:
+        if CLIENT.SUPPORT_GUILD_ID is None:
+            return  # no support server to hold the draws in (it errored every 30s)
         if self.bot.cluster_id == 0 and not self._giveaway_loop.is_running():
             self._giveaway_loop.start()
 

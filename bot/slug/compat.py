@@ -1480,6 +1480,10 @@ FAKE_PERMISSIONS_LIST = [name for name, _ in discord.Permissions.all()]
 
 class CLIENT:
     SUPPORT_URL = "https://github.com/shrey1-1/alfred"
+    # slug ran global economy giveaways in its own support server. Alfred has none, so
+    # they stay off (cogs/economy/modules/giveaway) until these are set.
+    SUPPORT_GUILD_ID: int | None = None
+    SUPPORT_PARTICIPANT_ROLE_ID: int | None = None
 
 
 # Premium tiers: Alfred has no billing, so every server gets everything.
