@@ -116,7 +116,8 @@ class StickerMixin(MixinMeta):
                 ):
                     return await ctx.warn("The provided URL does not contain a valid image.")
 
-                if image_format == "GIF":
+                # Alfred: animated PNGs go through the same shrink path as GIFs.
+                if image_format == "GIF" or (image_format == "PNG" and is_animated):
                     MAX_SIZE = 512 * 1024
                     frames = []
                     for frame in ImageSequence.Iterator(image):
@@ -175,13 +176,11 @@ class StickerMixin(MixinMeta):
 
                     filename = "sticker.apng"
 
-                elif image_format == "PNG" and is_animated:
-                    buffer = BytesIO(image_data)
-                    filename = "sticker.apng"
-
                 else:
                     if image.mode not in ("RGB", "RGBA"):
                         image = image.convert("RGBA")
+                    # Alfred: stickers max out at 512 KB; a 320px PNG always fits.
+                    image.thumbnail((320, 320))
 
                     buffer = BytesIO()
 
