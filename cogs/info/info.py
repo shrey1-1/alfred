@@ -1,9 +1,11 @@
 # Copied from slug (https://github.com/slug-discord/slug), MIT License,
 # Copyright (c) 2026 slug: extensions/cogs/misc/miscellaneous.py (list group, roleinfo,
-# membercount). Changes: list bans has no temp-ban expiry (Alfred has no mod.tempban),
+# membercount, avatar, banner, serveravatar, memberbanner, servericon, serverbanner).
+# Changes: list bans has no temp-ban expiry (Alfred has no mod.tempban),
 # list boosters has no "lost" subcommand (no lost-booster tracker), and list members is
 # Alfred's own. slug's namehistory is not ported (it tracks people's old names).
-"""Server info: list roles, members, bots, bans, invites, emojis..., roleinfo, membercount."""
+"""Server info: list roles, members, bots, bans, invites, emojis..., roleinfo, membercount,
+avatars and banners."""
 
 from __future__ import annotations
 
@@ -497,3 +499,101 @@ class Info(Cog):
         ctx = await Context.from_interaction(interaction)
         ctx._ephemeral = True
         await self.mc(ctx)
+
+    # from slug misc: avatar, banner, serveravatar, memberbanner, servericon, serverbanner.
+    # Alfred: avatar also shows the server avatar when there is one; banner skips slug's
+    # asset cache and asks Discord directly.
+    @command(name="avatar", aliases=["av", "pfp"], brief="@user", help="Get a user's avatar.")
+    @cooldown(1, 3, BucketType.user)
+    async def avatar(self, ctx: Context, member: Optional[discord.User] = None):
+        user = member or ctx.author
+        urls = [user.display_avatar.url]
+        in_guild = ctx.guild.get_member(user.id)
+        if in_guild and in_guild.guild_avatar:
+            urls.append(in_guild.guild_avatar.url)
+        await ctx.reply(view=_image_view(f"{user.name}'s avatar", *urls))
+
+    @app_commands.command(name="avatar", description="Get a user's avatar")
+    @app_commands.describe(member="The user to get the avatar for")
+    async def avatar_slash(self, interaction: discord.Interaction, member: discord.User = None):
+        ctx = await Context.from_interaction(interaction)
+        ctx._ephemeral = True
+        await self.avatar(ctx, member=member)
+
+    @command(name="banner", brief="@user", help="Get a user's banner.")
+    @cooldown(1, 3, BucketType.user)
+    async def banner(self, ctx: Context, member: Optional[discord.User] = None):
+        user = await ctx.bot.fetch_user((member or ctx.author).id)  # banners aren't cached
+        if user.banner is None:
+            return await ctx.warn(f"**{user.name}** has no banner.")
+        await ctx.reply(view=_image_view(f"{user.name}'s banner", user.banner.url))
+
+    @app_commands.command(name="banner", description="Get a user's banner")
+    @app_commands.describe(member="The user to get the banner for")
+    async def banner_slash(self, interaction: discord.Interaction, member: discord.User = None):
+        ctx = await Context.from_interaction(interaction)
+        ctx._ephemeral = True
+        await self.banner(ctx, member=member)
+
+    @command(
+        name="serveravatar",
+        aliases=["savatar", "spfp", "savi", "sav"],
+        brief="@member",
+        help="Get a member's server avatar.",
+    )
+    @cooldown(1, 3, BucketType.user)
+    async def serveravatar(self, ctx: Context, member: Optional[discord.Member] = None):
+        member = member or ctx.author
+        if not member.guild_avatar:
+            return await ctx.warn(f"**{member.name}** has no server avatar.")
+        await ctx.reply(view=_image_view(f"{member.name}'s server avatar", member.guild_avatar.url))
+
+    @app_commands.command(name="serveravatar", description="Get a member's server avatar")
+    @app_commands.describe(member="The member to get the server avatar for")
+    async def serveravatar_slash(
+        self, interaction: discord.Interaction, member: discord.Member = None
+    ):
+        ctx = await Context.from_interaction(interaction)
+        ctx._ephemeral = True
+        await self.serveravatar(ctx, member=member)
+
+    @command(
+        name="memberbanner",
+        aliases=["mb", "sbanner"],
+        brief="@member",
+        help="Get a member's server banner.",
+    )
+    @cooldown(1, 3, BucketType.user)
+    async def memberbanner(self, ctx: Context, member: Optional[discord.Member] = None):
+        member = member or ctx.author
+        if not member.guild_banner:
+            return await ctx.warn(f"**{member.name}** has no server banner.")
+        await ctx.reply(view=_image_view(f"{member.name}'s server banner", member.guild_banner.url))
+
+    @command(name="servericon", aliases=["sicon"], help="Get the server's icon.")
+    @cooldown(1, 3, BucketType.user)
+    async def servericon(self, ctx: Context):
+        if not ctx.guild.icon:
+            return await ctx.warn("This server has no icon.")
+        await ctx.reply(view=_image_view(f"{ctx.guild.name}'s icon", ctx.guild.icon.url))
+
+    @command(name="serverbanner", help="Get the server's banner.")
+    @cooldown(1, 3, BucketType.user)
+    async def serverbanner(self, ctx: Context):
+        if not ctx.guild.banner:
+            return await ctx.warn("This server has no banner.")
+        await ctx.reply(view=_image_view(f"{ctx.guild.name}'s banner", ctx.guild.banner.url))
+
+
+def _image_view(title: str, *urls: str) -> ui.LayoutView:
+    """One container: a bold title over a gallery of images, each with a download link."""
+    links = " · ".join(f"[Download]({url})" for url in urls)
+    view = ui.LayoutView(timeout=None)
+    view.add_item(
+        ui.Container(
+            ui.TextDisplay(f"**{title}**\n-# {links}"),
+            ui.MediaGallery(*(discord.MediaGalleryItem(url) for url in urls)),
+            accent_color=COLORS.NEUTRAL,
+        )
+    )
+    return view

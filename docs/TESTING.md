@@ -223,6 +223,9 @@ All in `cogs/info/info.py` (from slug's misc cog, plus `list members`).
 - [ ] `?list bots`, `?list admins`, `?list noroles`, `?list invc`, `?list boosters`
 - [ ] `?list bans` (needs Ban Members), `?list invites`, `?list emojis`, `?list stickers`
 - [ ] `?membercount` and `/membercount`
+- [ ] `?av`, `?av @user` and `/avatar`: main avatar, plus the server avatar when they have one; download links work
+- [ ] `?banner @user`, `?sav @member`, `?mb @member`: image, or a warning when there is none
+- [ ] `?servericon`, `?serverbanner`
 
 ## Restart and shutdown
 - [ ] `docker compose restart bot`: no `never awaited` or `Traceback` in `docker compose logs --since 2m bot` → each cog's `cog_unload` / `cog_load`
