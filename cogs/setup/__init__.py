@@ -75,6 +75,7 @@ from .modules.tag import TagMixin
 from .modules.ticket import TicketMixin
 from .modules.timer import TimerMixin
 from .modules.vanity import VanityMixin
+from .modules.vcnotify import VcNotifyMixin
 from .modules.wlc import WelcomeMixin
 from .tickets.utils import inactivity_check_loop
 from .tickets.views import (
@@ -121,6 +122,7 @@ class Setup(
     ApplicationMixin,
     TimerMixin,
     VanityMixin,
+    VcNotifyMixin,
     WelcomeMixin,
     ListenersMixin,
     LogListenersMixin,

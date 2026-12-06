@@ -89,6 +89,7 @@ A feature lives in `cogs/setup/modules/<name>/main.py` (commands) and, when it r
 - [ ] Sticky message: `?stickymessage`; post 3 messages and the sticky stays at the bottom → `modules/stickymessage`, `listeners/stickymessage.py` · `public.stickymessage`
 - [ ] Alias: `?alias add b ban`, then `?b @alt` → `modules/alias` · `public.aliases`
 - [ ] Restrict / disable commands: `?restrictcmd`, `?disablecmd`; the blocked user gets "You can't use that here." → `modules/restrictcmd`, `disablecmd`, `bot/checks.py` · `public.restricted_commands`, `public.guild_disabled_commands`
+- [ ] VC join/leave messages: `?vcnotify on`; join, switch and leave a VC with the alt: its chat says "joined the VC" / "left the VC" (a switch posts in both); `?vcnotify off` stops it → `modules/vcnotify` · `public.vcnotify_guilds`
 - [ ] Starboard: `?starboard`, star a message past the threshold → `modules/starboard`, `listeners/starboard.py` · `public.starboards`, `public.starboard_entries`
 - [ ] Suggestions: `?suggestions`, `?suggest something`, vote with the buttons, restart, vote again → `modules/suggestions` · `public.suggestion*`
 - [ ] Giveaway: `?giveaway start 1m 1 prize`, the alt enters, restart before it ends, a winner is still drawn → `modules/giveaway`, `cogs/setup/__init__.py` (giveaway task) · `public.giveaways`, `public.giveaway_entrants`
