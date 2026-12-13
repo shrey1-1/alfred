@@ -82,10 +82,10 @@ class Core(commands.Cog):
 
     @commands.hybrid_command()
     @commands.guild_only()
-    @commands.has_permissions(administrator=True)
+    @commands.check_any(commands.is_owner(), commands.has_permissions(administrator=True))
     @app_commands.default_permissions(administrator=True)
     async def noprefix(self, ctx: commands.Context):
-        """Toggle running commands without a prefix, for you in this server (admins only)."""
+        """Toggle running commands without a prefix, for you in this server (admins, bot owners)."""
         users = await self.bot.noprefix_members(ctx.guild.id)
         if ctx.author.id in users:
             await self.bot.pool.execute(

@@ -130,6 +130,8 @@ async def test_noprefix_only_for_opted_in_admins(monkeypatch):
     assert await bot.uses_noprefix(msg(10, admin=True))
     assert not await bot.uses_noprefix(msg(10, admin=False))  # lost Administrator
     assert not await bot.uses_noprefix(msg(11, admin=True))  # never opted in
+    bot.owner_ids = {10}
+    assert await bot.uses_noprefix(msg(10, admin=False))  # bot owner needs no Administrator
     await bot.close()
 
 

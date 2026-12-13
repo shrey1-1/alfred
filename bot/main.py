@@ -67,12 +67,12 @@ class Alfred(commands.Bot):
         return self._noprefix[guild_id]
 
     async def uses_noprefix(self, message: discord.Message) -> bool:
-        """Opted in, and still an administrator of this server."""
+        """Opted in, and still an administrator of this server (or a bot owner)."""
         author = message.author
         return (
             message.guild is not None
             and isinstance(author, discord.Member)
-            and author.guild_permissions.administrator
+            and (author.guild_permissions.administrator or author.id in (self.owner_ids or ()))
             and author.id in await self.noprefix_members(message.guild.id)
         )
 
