@@ -195,6 +195,10 @@ class Info(Cog):
         paginator = Paginator(ctx, entries=pages, per_page=10, counter=False)
         return await paginator.start()
 
+    @command(name="bots", aliases=["bot"], description="View all bots in the server.")
+    async def bots_shortcut(self, ctx: Context):
+        return await ctx.invoke(self.bots)
+
     @list.command(aliases=["bans"], description="View all banned members.")
     @FakePerms("ban_members")
     async def banlist(self, ctx: Context):
