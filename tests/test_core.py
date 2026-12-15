@@ -815,3 +815,18 @@ def test_emoji_links_become_emojis_with_a_usable_name():
     assert _emoji_from_cdn_link("https://i.imgur.com/abc.png", None) is None
     assert _name_from_url("https://i.imgur.com/cool-cat.png?x=1") == "cool-cat"
     assert safe_emoji_name("cool cat!") == "coolcat"
+
+
+async def test_labelled_emoji_link_uses_the_label_as_the_name():
+    from types import SimpleNamespace
+
+    from cogs.modtools.emoji import _MASKED_LINK_RE, EmojiImage
+
+    ctx = SimpleNamespace(bot=SimpleNamespace(_connection=None))
+    link = "https://cdn.discordapp.com/emojis/1234567890123456789.gif?size=48"
+    emoji = await EmojiImage().convert(ctx, f"[kannastare]({link})")
+    assert emoji.name == "kannastare" and emoji.animated
+    assert _MASKED_LINK_RE.fullmatch("[cat](<https://i.imgur.com/a.png>)").groups() == (
+        "cat",
+        "https://i.imgur.com/a.png",
+    )

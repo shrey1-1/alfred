@@ -30,6 +30,35 @@ def _name_from_url(url: str) -> str:
     return PurePosixPath(urlparse(url).path).stem
 
 
+# Discord sends a link with a label as [label](url), sometimes with <url> inside.
+_MASKED_LINK_RE = re.compile(r"\[([^\]]*)\]\(<?(https?://[^\s<>]+?)>?\)")
+
+
+class EmojiImage(Converter):
+    """An emoji, an image link, or a labelled link [name](url) whose label names the emoji."""
+
+    async def convert(self, ctx: Context, argument: str) -> PartialEmoji | PartialAttachment:
+        label = None
+        if match := _MASKED_LINK_RE.fullmatch(argument):
+            label, argument = match.groups()
+
+        with suppress(BadArgument):
+            image = await commands.PartialEmojiConverter().convert(ctx, argument)
+            if label:
+                image.name = label
+            return image
+
+        image = _emoji_from_cdn_link(argument, ctx.bot._connection)
+        if image is None:
+            image = await PartialAttachment.convert(ctx, argument)
+        if label:
+            if isinstance(image, PartialEmoji):
+                image.name = label
+            else:
+                image.filename = f"{label}.{image.extension}"
+        return image
+
+
 def _custom_emojis_from_message(message: Message) -> List[PartialEmoji]:
     found: List[PartialEmoji] = []
     seen: set[int] = set()
@@ -116,7 +145,7 @@ class EmojiMixin(MixinMeta):
     async def emoji_add(
         self,
         ctx: Context,
-        image: PartialEmoji | PartialAttachment = parameter(
+        image: EmojiImage = parameter(
             default=_emoji_or_attachment_fallback,
         ),
         *,
@@ -127,8 +156,7 @@ class EmojiMixin(MixinMeta):
             return await ctx.send_help(ctx.command)
 
         if isinstance(image, PartialAttachment):
-            image = _emoji_from_cdn_link(image.url, ctx.bot._connection) or image
-            if isinstance(image, PartialAttachment) and not image.is_image():
+            if not image.is_image():
                 return await ctx.warn(await ctx.tr("cogs.mod.emoji.not_an_image"))
 
         is_animated = image.animated if isinstance(image, PartialEmoji) else bool(image.is_gif())
