@@ -1057,6 +1057,7 @@
  "cogs.mod.emoji.info_field_created_at": "> Created At",
  "cogs.mod.emoji.info_field_id": "> ID",
  "cogs.mod.emoji.invalid_name": "Emoji names need 2–32 letters, numbers or underscores.",
+ "cogs.mod.emoji.not_an_image": "That link isn't an image. Use a direct image link (png, jpg, gif or webp).",
  "cogs.mod.emoji.limit_reached": "You have reached the emoji limit for this server.",
  "cogs.mod.emoji.must_be_zip": "The attachment must be a zip archive.",
  "cogs.mod.emoji.name_too_short": "Emoji name must be at least 2 characters long.",

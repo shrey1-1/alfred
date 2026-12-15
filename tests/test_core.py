@@ -799,3 +799,19 @@ def test_selftest_hides_error_details_from_non_owners():
     line = '`level config` — UndefinedColumnError: column "secret_col" does not exist'
     assert redact(line) == "`level config` — UndefinedColumnError (details in the bot log)"
     assert redact("`ping`") == "`ping`"  # nothing to hide
+
+
+def test_emoji_links_become_emojis_with_a_usable_name():
+    from cogs.modtools.emoji import _emoji_from_cdn_link, _name_from_url, safe_emoji_name
+
+    animated = _emoji_from_cdn_link(
+        "https://cdn.discordapp.com/emojis/1234567890123456789.webp?size=96&animated=true", None
+    )
+    assert animated.id == 1234567890123456789 and animated.animated
+    still = _emoji_from_cdn_link(
+        "https://media.discordapp.net/emojis/1234567890123456789.png", None
+    )
+    assert not still.animated
+    assert _emoji_from_cdn_link("https://i.imgur.com/abc.png", None) is None
+    assert _name_from_url("https://i.imgur.com/cool-cat.png?x=1") == "cool-cat"
+    assert safe_emoji_name("cool cat!") == "coolcat"

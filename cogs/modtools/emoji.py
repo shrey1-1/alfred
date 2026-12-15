@@ -4,8 +4,30 @@
 from __future__ import annotations
 
 from bot.slug.compat import *
+from pathlib import PurePosixPath
+from urllib.parse import urlparse
 
 _CUSTOM_EMOJI_RE = re.compile(r"<(a?):(\w{2,32}):(\d{17,20})>")
+_CDN_EMOJI_URL_RE = re.compile(
+    r"https?://(?:cdn|media)\.discordapp\.(?:com|net)/emojis/(\d{17,20})\.(\w+)(\?\S*)?",
+    re.IGNORECASE,
+)
+
+
+def _emoji_from_cdn_link(url: str, state: Any) -> Optional[PartialEmoji]:
+    """A pasted Discord emoji link becomes the emoji itself, so animated ones stay animated."""
+    match = _CDN_EMOJI_URL_RE.fullmatch(url)
+    if not match:
+        return None
+    emoji_id, ext, query = match.groups()
+    animated = ext.lower() == "gif" or "animated=true" in (query or "").lower()
+    emoji = PartialEmoji(name="emoji", id=int(emoji_id), animated=animated)
+    emoji._state = state
+    return emoji
+
+
+def _name_from_url(url: str) -> str:
+    return PurePosixPath(urlparse(url).path).stem
 
 
 def _custom_emojis_from_message(message: Message) -> List[PartialEmoji]:
@@ -104,6 +126,11 @@ class EmojiMixin(MixinMeta):
         if not image.url:
             return await ctx.send_help(ctx.command)
 
+        if isinstance(image, PartialAttachment):
+            image = _emoji_from_cdn_link(image.url, ctx.bot._connection) or image
+            if isinstance(image, PartialAttachment) and not image.is_image():
+                return await ctx.warn(await ctx.tr("cogs.mod.emoji.not_an_image"))
+
         is_animated = image.animated if isinstance(image, PartialEmoji) else bool(image.is_gif())
         if sum(1 for e in ctx.guild.emojis if e.animated == is_animated) >= ctx.guild.emoji_limit:
             return await ctx.warn(await ctx.tr("cogs.mod.emoji.limit_reached"))
@@ -118,7 +145,7 @@ class EmojiMixin(MixinMeta):
                         "png",
                     )
 
-                emoji_name = name or safe_emoji_name(image.name)
+                emoji_name = safe_emoji_name(name or image.name)
 
                 emoji = await ctx.guild.create_custom_emoji(
                     name=emoji_name,
@@ -128,15 +155,17 @@ class EmojiMixin(MixinMeta):
 
             else:
                 buffer = image.buffer
-                if not image.is_gif() and (image.url.endswith(".webp") or ".webp?" in image.url):
+                if not image.is_gif() and image.content_type == "image/webp":
                     buffer = await convert_image(
                         buffer,
                         "png",
                     )
 
                 filename = image.filename.split(".")[0]
+                if image.filename.startswith("unknown."):  # a pasted link, not an upload
+                    filename = _name_from_url(image.url)
 
-                emoji_name = name or safe_emoji_name(filename)
+                emoji_name = safe_emoji_name(name or filename)
 
                 emoji = await ctx.guild.create_custom_emoji(
                     name=emoji_name,
