@@ -120,3 +120,15 @@ def test_link_allowlist_matches_hostnames_not_substrings():
     assert not _host_allowed(_host("https://evil.com/?youtube.com"), allowed)
     assert not _host_allowed(_host("https://youtube.com.evil.net/"), allowed)
     assert not _host_allowed(_host("https://notyoutube.com/"), allowed)
+
+
+def test_find_used_invite():
+    from cogs.setup.listeners.logging import _find_used_invite
+
+    before = {"aaa": (3, 0, 1), "bbb": (5, 0, 2), "one": (0, 1, 3)}
+    assert _find_used_invite(before, {**before, "bbb": (6, 0, 2)}) == "bbb"
+    assert _find_used_invite(before, {**before, "new": (1, 0, 4)}) == "new"  # made while offline
+    gone = {k: v for k, v in before.items() if k != "one"}
+    assert _find_used_invite(before, gone) == "one"  # single-use invite deleted on join
+    assert _find_used_invite(before, {**before, "aaa": (4, 0, 1), "bbb": (6, 0, 2)}) is None
+    assert _find_used_invite(before, {k: v for k, v in before.items() if k != "aaa"}) is None

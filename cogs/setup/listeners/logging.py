@@ -56,6 +56,23 @@ _AUDIT_FORCE_MIN = 1.0
 _AUDIT_FETCH_CONCURRENCY = 4
 
 
+# guild_id -> {code: (uses, max_uses, inviter_id)}; diffed on join to find the invite used.
+_invite_cache: dict[int, dict[str, tuple[int, int, Optional[int]]]] = {}
+_invite_locks: dict[int, asyncio.Lock] = {}
+
+
+def _find_used_invite(
+    before: dict[str, tuple[int, int, Optional[int]]],
+    after: dict[str, tuple[int, int, Optional[int]]],
+) -> Optional[str]:
+    """The one invite whose use count went up, or one that vanished by hitting max uses."""
+    grew = [c for c, (uses, _, _) in after.items() if uses > before.get(c, (0, 0, None))[0]]
+    if grew:
+        return grew[0] if len(grew) == 1 else None  # several joins at once: ambiguous
+    used_up = [c for c, (uses, mx, _) in before.items() if c not in after and mx and uses + 1 >= mx]
+    return used_up[0] if len(used_up) == 1 else None
+
+
 def invalidate_log_cache(guild_id: int) -> None:
     _log_cfg_cache.pop(guild_id, None)
     _log_ignore_cache.pop(guild_id, None)
@@ -661,16 +678,60 @@ class LogListenersMixin(MixinMeta):
             files=[(file_bytes, file_name)],
         )
 
+    async def _snapshot_invites(
+        self, guild: discord.Guild
+    ) -> Optional[dict[str, tuple[int, int, Optional[int]]]]:
+        if not guild.me or not guild.me.guild_permissions.manage_guild:
+            return None
+        try:
+            invites = await guild.invites()
+        except discord.HTTPException:
+            return None
+        return {
+            i.code: (i.uses or 0, i.max_uses or 0, i.inviter.id if i.inviter else None)
+            for i in invites
+        }
+
+    @Cog.listener("on_ready")
+    async def _prime_invite_cache(self) -> None:
+        # Only guilds logging joins need the snapshot; fires again on reconnect, which refreshes it.
+        for guild in self.bot.guilds:
+            with suppress(Exception):
+                if "member_join" in await self._get_log_cfg(guild.id):
+                    snap = await self._snapshot_invites(guild)
+                    if snap is not None:
+                        _invite_cache[guild.id] = snap
+
+    async def _invited_by_line(self, member: discord.Member) -> str:
+        guild = member.guild
+        async with _invite_locks.setdefault(guild.id, asyncio.Lock()):
+            before = _invite_cache.get(guild.id)
+            after = await self._snapshot_invites(guild)
+            if after is None:
+                return "Invited by: unknown (Alfred needs Manage Server)"
+            _invite_cache[guild.id] = after
+        if before is None:
+            return "Invited by: unknown (invite tracking just started)"
+        code = _find_used_invite(before, after)
+        if code is None:
+            return "Invited by: unknown (vanity URL, expired invite, or simultaneous joins)"
+        inviter_id = (after.get(code) or before[code])[2]
+        who = f"<@{inviter_id}> (`{inviter_id}`)" if inviter_id else "unknown user"
+        return f"Invited by: {who} via `{code}`"
+
     @Cog.listener("on_member_join")
     async def _log_member_join(
         self,
         member: discord.Member,
     ) -> None:
+        if "member_join" not in await self._get_log_cfg(member.guild.id):
+            return
         embed = self._log_embed(
             title="Member Joined",
             description=(
                 f"{member.mention} joined the server\n"
-                f"Account created {_short_ts(member.created_at)}"
+                f"Account created {_short_ts(member.created_at)}\n"
+                f"{await self._invited_by_line(member)}"
             ),
             footer=f"User ID: {member.id}",
         )
@@ -1250,6 +1311,12 @@ class LogListenersMixin(MixinMeta):
     ) -> None:
         if not invite.guild:
             return
+        if (cache := _invite_cache.get(invite.guild.id)) is not None:
+            cache[invite.code] = (
+                invite.uses or 0,
+                invite.max_uses or 0,
+                invite.inviter.id if invite.inviter else None,
+            )
         embed = self._log_embed(
             title="Invite Created",
             description=(
