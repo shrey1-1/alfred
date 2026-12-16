@@ -694,13 +694,12 @@ class LogListenersMixin(MixinMeta):
 
     @Cog.listener("on_ready")
     async def _prime_invite_cache(self) -> None:
-        # Only guilds logging joins need the snapshot; fires again on reconnect, which refreshes it.
+        # Fires again on reconnect, which refreshes the snapshot.
         for guild in self.bot.guilds:
             with suppress(Exception):
-                if "member_join" in await self._get_log_cfg(guild.id):
-                    snap = await self._snapshot_invites(guild)
-                    if snap is not None:
-                        _invite_cache[guild.id] = snap
+                snap = await self._snapshot_invites(guild)
+                if snap is not None:
+                    _invite_cache[guild.id] = snap
 
     async def _invited_by_line(self, member: discord.Member) -> str:
         guild = member.guild
@@ -713,9 +712,16 @@ class LogListenersMixin(MixinMeta):
         if before is None:
             return "Invited by: unknown (invite tracking just started)"
         code = _find_used_invite(before, after)
+        inviter_id = (after.get(code) or before[code])[2] if code else None
+        with suppress(Exception):
+            await self.bot.db.execute(
+                "INSERT INTO public.invite_joins (guild_id, member_id, inviter_id, code)"
+                " VALUES ($1, $2, $3, $4) ON CONFLICT (guild_id, member_id) DO UPDATE"
+                " SET inviter_id = $3, code = $4, joined_at = now()",
+                guild.id, member.id, inviter_id, code,
+            )
         if code is None:
             return "Invited by: unknown (vanity URL, expired invite, or simultaneous joins)"
-        inviter_id = (after.get(code) or before[code])[2]
         who = f"<@{inviter_id}> (`{inviter_id}`)" if inviter_id else "unknown user"
         return f"Invited by: {who} via `{code}`"
 
@@ -724,6 +730,7 @@ class LogListenersMixin(MixinMeta):
         self,
         member: discord.Member,
     ) -> None:
+        invited_by = await self._invited_by_line(member)  # also records it for the invites command
         if "member_join" not in await self._get_log_cfg(member.guild.id):
             return
         embed = self._log_embed(
@@ -731,7 +738,7 @@ class LogListenersMixin(MixinMeta):
             description=(
                 f"{member.mention} joined the server\n"
                 f"Account created {_short_ts(member.created_at)}\n"
-                f"{await self._invited_by_line(member)}"
+                f"{invited_by}"
             ),
             footer=f"User ID: {member.id}",
         )

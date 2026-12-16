@@ -499,6 +499,48 @@ class ChannelMixin(MixinMeta):
         paginator = Paginator(ctx, entries=pages, per_page=1, counter=False)
         return await paginator.start()
 
+    @command(
+        brief="@wanderer",
+        description="See who invited a member and everyone they invited (tracked since invite logging began).",
+    )
+    @FakePerms("manage_guild")
+    async def invites(self, ctx: Context, *, member: Union[Member, User] = None) -> Message:
+        member = member or ctx.author
+        row = await self.bot.db.fetchrow(
+            "SELECT inviter_id, code, joined_at FROM public.invite_joins"
+            " WHERE guild_id = $1 AND member_id = $2",
+            ctx.guild.id,
+            member.id,
+        )
+        invited = await self.bot.db.fetch(
+            "SELECT member_id, code, joined_at FROM public.invite_joins"
+            " WHERE guild_id = $1 AND inviter_id = $2 ORDER BY joined_at DESC",
+            ctx.guild.id,
+            member.id,
+        )
+        if row is None:
+            by = "Not recorded (joined before tracking began)"
+        elif row["inviter_id"]:
+            by = f"<@{row['inviter_id']}> (`{row['inviter_id']}`) via `{row['code']}` {format_dt(row['joined_at'], 'R')}"
+        else:
+            by = "Unknown (vanity URL, expired invite, or simultaneous joins)"
+        lines = [
+            f"`{i}.` <@{r['member_id']}> (`{r['member_id']}`)"
+            f"{'' if ctx.guild.get_member(r['member_id']) else ' · left'}"
+            f" · `{r['code']}` {format_dt(r['joined_at'], 'R')}"
+            for i, r in enumerate(invited, 1)
+        ] or ["Nobody yet."]
+        pages = [
+            Embed(
+                title=f"Invites: {member}",
+                color=COLORS.NEUTRAL,
+                description=f"**Invited by:** {by}\n\n**Invited ({len(invited)}):**\n"
+                + "\n".join(lines[i : i + 10]),
+            )
+            for i in range(0, len(lines), 10)
+        ]
+        return await Paginator(ctx, entries=pages, per_page=1, counter=False).start()
+
     @command(aliases=["newmembers"], brief="10", description="View a list of the newest members.")
     async def newusers(
         self,
