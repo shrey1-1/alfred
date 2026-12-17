@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from contextlib import suppress
 from datetime import timedelta
 
@@ -16,6 +17,8 @@ from bot.context import Context
 
 log = logging.getLogger("alfred")
 MUDAE_ID = 432610292342587392
+_TU_CMD = re.compile(r"^\S?(tu|timersup)\b", re.I)  # any one-character Mudae prefix
+_TU_WINDOW = 30.0  # seconds between someone's $tu and Mudae's reply
 _NAME = re.compile(r"^\*\*(.+?)\*\*,")
 _DURATION = re.compile(r"\*\*(?:(\d+)h)?\s*(\d+)?\*\*\s*min")
 # First keyword found in a $tu line names its timer; order matters ("rolls reset in stock").
@@ -47,6 +50,7 @@ class Mudae(commands.Cog):
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot
+        self._last_tu: dict[int, tuple[int, float]] = {}  # channel -> (author, when)
         self._ping_loop.start()
 
     async def cog_unload(self) -> None:
@@ -79,25 +83,30 @@ class Mudae(commands.Cog):
 
     @commands.Cog.listener("on_message")
     async def _sync_from_tu(self, message: discord.Message) -> None:
-        if message.author.id != MUDAE_ID or not message.guild:
+        if not message.guild:
+            return
+        if message.author.id != MUDAE_ID:
+            if not message.author.bot and _TU_CMD.match(message.content):
+                self._last_tu[message.channel.id] = (message.author.id, time.monotonic())
             return
         name, timers = parse_tu(message.content)
         if not name or not timers:
             return
-        subs = await self.bot.db.fetch(
-            "SELECT user_id FROM public.mudae_subs WHERE guild_id = $1", message.guild.id
-        )
-        wanted = name.lower()
-        user_id = next(
-            (
-                s["user_id"]
-                for s in subs
-                if (m := message.guild.get_member(s["user_id"]))
-                and wanted in {n.lower() for n in (m.display_name, m.name, m.global_name) if n}
-            ),
-            None,
-        )
-        if user_id is None:
+        # Only the person who just typed $tu here can be synced, and Mudae must be addressing
+        # them: stops anyone with a copied nickname from rewriting someone else's timers.
+        author_id, at = self._last_tu.pop(message.channel.id, (0, 0.0))
+        member = message.guild.get_member(author_id)
+        if member is None or time.monotonic() - at > _TU_WINDOW:
+            return
+        names = {n.lower() for n in (member.display_name, member.name, member.global_name) if n}
+        if name.lower() not in names:
+            return
+        user_id = member.id
+        if not await self.bot.db.fetchval(
+            "SELECT 1 FROM public.mudae_subs WHERE guild_id = $1 AND user_id = $2",
+            message.guild.id,
+            user_id,
+        ):
             return
         now = utcnow()
         async with self.bot.db.acquire() as conn, conn.transaction():
