@@ -718,7 +718,10 @@ class LogListenersMixin(MixinMeta):
                 "INSERT INTO public.invite_joins (guild_id, member_id, inviter_id, code)"
                 " VALUES ($1, $2, $3, $4) ON CONFLICT (guild_id, member_id) DO UPDATE"
                 " SET inviter_id = $3, code = $4, joined_at = now()",
-                guild.id, member.id, inviter_id, code,
+                guild.id,
+                member.id,
+                inviter_id,
+                code,
             )
         if code is None:
             return "Invited by: unknown (vanity URL, expired invite, or simultaneous joins)"
