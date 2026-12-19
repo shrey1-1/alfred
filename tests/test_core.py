@@ -965,3 +965,34 @@ async def test_voicemaster_commands_need_an_owned_voicemaster_channel():
     # Server-level commands are left to their own permission checks.
     assert await cog.cog_check(ctx("setup", 1, None))
     assert await cog.cog_check(NS(command=NS(name="lock", parent=None)))
+
+
+async def test_voicemaster_modal_rechecks_ownership_on_submit(monkeypatch):
+    from types import SimpleNamespace as NS
+
+    from cogs.voice import interface
+
+    owners = {20: 1, 30: 2}  # channel -> owner
+    warned = []
+
+    class DB:
+        async def fetchval(self, _q, channel_id):
+            return owners.get(channel_id)
+
+    async def fake_iw(_interaction, msg, **_k):
+        warned.append(msg)
+
+    async def fake_locale(*_a, **_k):
+        return "en"
+
+    monkeypatch.setattr(interface, "_iw", fake_iw)
+    monkeypatch.setattr(interface, "resolve_locale", fake_locale)
+
+    def inter(channel_id):
+        voice = NS(channel=NS(id=channel_id)) if channel_id else None
+        return NS(user=NS(id=1, voice=voice), client=NS(db=DB()), guild=None)
+
+    assert await interface._still_owner(inter(20))  # still in their own channel
+    assert not await interface._still_owner(inter(30))  # moved into someone else's
+    assert not await interface._still_owner(inter(None))  # left voice
+    assert len(warned) == 2

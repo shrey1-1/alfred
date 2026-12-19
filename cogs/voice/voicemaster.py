@@ -628,6 +628,7 @@ class VoiceMaster(
         description="Reset server configuration for VoiceMaster",
     )
     @FakePerms("manage_guild")
+    @FakePerms("manage_channels")  # Alfred: it deletes channels the config points at
     @cooldown(1, 60, BucketType.guild)
     async def voicemaster_reset(
         self,
@@ -670,6 +671,7 @@ class VoiceMaster(
         description="Set a category for voice channels",
     )
     @FakePerms("manage_guild")
+    @FakePerms("manage_channels")  # Alfred: reset deletes this category
     async def voicemaster_category(
         self,
         ctx: Context,
@@ -1238,6 +1240,7 @@ class VoiceMaster(
 
     @voicemaster_interface.command(name="send")
     @FakePerms("manage_guild")
+    @FakePerms("manage_channels")  # Alfred: reset deletes the interface channel
     async def voicemaster_interface_send(
         self, ctx: Context, channel: discord.TextChannel = None, *, custom: str = None
     ):
@@ -1356,6 +1359,7 @@ class VoiceMaster(
 
     @voicemaster_interface.command(name="move")
     @FakePerms("manage_guild")
+    @FakePerms("manage_channels")  # Alfred: reset deletes the interface channel
     async def voicemaster_interface_move(self, ctx: Context, channel: discord.TextChannel):
         row = await self.bot.db.fetchrow(
             "SELECT interface_id FROM voicemaster.configuration WHERE guild_id = $1", ctx.guild.id

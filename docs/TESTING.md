@@ -281,7 +281,20 @@ channel creation and cleanup in `listeners.py`. The bot needs **Manage Channels*
 - [ ] `?vm interface send #channel`, `?vm interface move #channel` → interface posting
 - [ ] `?vm interface template create x` says the builder comes with the website (Phase 9)
 - [ ] `docker compose restart bot`: old interface buttons still work → `voicemaster.py` `on_ready` (a channel left empty while the bot was down stays until someone joins and leaves it; slug's behavior)
-- [ ] `?vm reset` removes the category and channels → `voicemaster.py` reset
+- [ ] `?vm reset` removes the category and channels → `voicemaster.py` reset. `reset`, `category` and `interface send/move` need Manage Channels as well as Manage Server
+- [ ] Open a panel form (e.g. transfer), move to another member's channel, submit: refused → `interface.py` `_still_owner`
+
+### TTS (text to speech)
+`cogs/voice/tts.py` (slug's misc-cog TTS as its own cog). Speech comes from Microsoft Edge's
+free voices (edge-tts) and plays through discord.py's own voice connection (ffmpeg), not
+Lavalink. Music and TTS can't share the bot's voice connection: TTS refuses while music
+plays; `play` takes the connection over from TTS. Table: `public.tts_settings`.
+- [ ] Join a voice channel, `?tts say hello there`: the bot joins and you hear it; 🔊 reaction → `tts.py` `_tts_play`
+- [ ] Two minutes without TTS: the bot leaves → `_tts_idle_disconnect_loop`
+- [ ] `?tts channel #tts`, `?tts autojoin on`, then type in #tts while in voice: it's read out → `_tts_on_message`
+- [ ] `?tts voice en-GB-RyanNeural` (or `/tts voice` with autocomplete), `?tts pickvoice`, `?tts rate 200`, `?tts settings`, `?tts reset all` → settings commands
+- [ ] While music plays, `?tts say hi` says the voice connection is in use; after `?tts say`, `?play` still works → `_tts_ensure_voice_client`, `play/main.py`
+- [ ] Text over 500 characters is refused
 
 ## Server info (untested)
 All in `cogs/info/info.py` (from slug's misc cog, plus `list members`).

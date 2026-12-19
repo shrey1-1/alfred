@@ -364,6 +364,25 @@ async def _submit_invite(
     )
 
 
+async def _still_owner(interaction: Interaction) -> bool:
+    """Alfred: a modal acts on the submitter's voice channel at submit time, which may not be
+    the channel that passed InterfaceChecks when it opened (they can move in between)."""
+    voice = getattr(interaction.user, "voice", None)
+    channel = voice.channel if voice else None
+    owner_id = channel and await interaction.client.db.fetchval(
+        "SELECT owner_id FROM voicemaster.channels WHERE channel_id = $1", channel.id
+    )
+    if owner_id == interaction.user.id:
+        return True
+    locale = await resolve_locale(
+        interaction.client,
+        user_id=interaction.user.id,
+        guild_id=interaction.guild.id if interaction.guild else None,
+    )
+    await _iw(interaction, await tr("cogs.vm.interface.no_ownership", locale=locale))
+    return False
+
+
 class SelectModal(Modal):
     def __init__(
         self,
@@ -382,6 +401,8 @@ class SelectModal(Modal):
         self.add_item(Label(text=label, description=description, component=component))
 
     async def on_submit(self, interaction: Interaction) -> WebhookMessage:
+        if not await _still_owner(interaction):
+            return None
         return await self.handler(interaction, self.member, self.component)
 
 
@@ -529,6 +550,8 @@ class LimitModal(Modal, title="User Limit"):
         self.add_item(Label(text=label, component=self.field))
 
     async def on_submit(self, interaction: Interaction) -> WebhookMessage:
+        if not await _still_owner(interaction):
+            return None
         await interaction.response.defer(ephemeral=True)
         locale = await resolve_locale(
             interaction.client,
