@@ -169,141 +169,8 @@ class ActivityMixin:
         ctx: Context,
         user: Optional[Member] = None,
     ) -> Message:
-        user = user or ctx.author
-
-        ranks = await self.bot.db.fetchrow(
-            """WITH member_stats AS (
-                SELECT user_id,
-                       SUM(messages_sent) as total_messages,
-                       SUM(voice_seconds) as total_voice
-                FROM statistics.member_activity
-                WHERE guild_id = $1
-                GROUP BY user_id
-            ),
-            ranked_stats AS (
-                SELECT user_id,
-                       RANK() OVER(ORDER BY total_messages DESC) as msg_rank,
-                       RANK() OVER(ORDER BY total_voice DESC) as voice_rank
-                FROM member_stats
-            )
-            SELECT msg_rank, voice_rank
-            FROM ranked_stats
-            WHERE user_id = $2""",
-            ctx.guild.id,
-            user.id,
-        )
-
-        message_rank = f"#{ranks['msg_rank']}" if ranks and ranks["msg_rank"] is not None else "N/A"
-        voice_rank = (
-            f"#{ranks['voice_rank']}" if ranks and ranks["voice_rank"] is not None else "N/A"
-        )
-
-        stats = await self.bot.db.fetchrow(
-            """
-            SELECT
-                (SELECT COALESCE(SUM(messages_sent), 0) FROM statistics.member_activity WHERE guild_id = $1 AND user_id = $2 AND date >= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date) as messages_1d,
-                (SELECT COALESCE(SUM(messages_sent), 0) FROM statistics.member_activity WHERE guild_id = $1 AND user_id = $2 AND date >= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - INTERVAL '6 days') as messages_7d,
-                (SELECT COALESCE(SUM(messages_sent), 0) FROM statistics.member_activity WHERE guild_id = $1 AND user_id = $2 AND date >= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - INTERVAL '13 days') as messages_14d,
-                (SELECT COALESCE(SUM(voice_seconds), 0) FROM statistics.member_activity WHERE guild_id = $1 AND user_id = $2 AND date >= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date) as voice_1d_seconds,
-                (SELECT COALESCE(SUM(voice_seconds), 0) FROM statistics.member_activity WHERE guild_id = $1 AND user_id = $2 AND date >= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - INTERVAL '6 days') as voice_7d_seconds,
-                (SELECT COALESCE(SUM(voice_seconds), 0) FROM statistics.member_activity WHERE guild_id = $1 AND user_id = $2 AND date >= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - INTERVAL '13 days') as voice_14d_seconds,
-                (
-                    SELECT array_agg(COALESCE(messages_sent, 0) ORDER BY d.date)
-                    FROM (SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - i as date FROM generate_series(6, 0, -1) i) d
-                    LEFT JOIN statistics.member_activity s ON s.date = d.date AND s.guild_id = $1 AND s.user_id = $2
-                ) as messages_7d_series,
-                (
-                    SELECT array_agg(COALESCE(voice_seconds, 0) ORDER BY d.date)
-                    FROM (SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - i as date FROM generate_series(6, 0, -1) i) d
-                    LEFT JOIN statistics.member_activity s ON s.date = d.date AND s.guild_id = $1 AND s.user_id = $2
-                ) as voice_7d_seconds_series
-            """,
-            ctx.guild.id,
-            user.id,
-        )
-
-        stats_dict = dict(stats)
-        msg_1d = int(stats_dict.get("messages_1d") or 0)
-        msg_7d = int(stats_dict.get("messages_7d") or 0)
-        msg_14d = int(stats_dict.get("messages_14d") or 0)
-        msg_series = [int(x or 0) for x in (stats_dict.get("messages_7d_series") or [])]
-
-        v_1d = self._safe_convert_to_float(stats_dict["voice_1d_seconds"]) / 3600.0
-        v_7d = self._safe_convert_to_float(stats_dict["voice_7d_seconds"]) / 3600.0
-        v_14d = self._safe_convert_to_float(stats_dict["voice_14d_seconds"]) / 3600.0
-        v_series = [
-            self._safe_convert_to_float(x) / 3600.0
-            for x in (stats_dict.get("voice_7d_seconds_series") or [])
-        ]
-
-        from bot.slug.compat import humanize
-        import io
-
-        top_channels_data = await self.bot.db.fetch(
-            """
-            SELECT channel_id, SUM(messages_sent) as total_msgs
-            FROM statistics.member_channel_activity
-            WHERE guild_id = $1 AND user_id = $2
-            GROUP BY channel_id
-            ORDER BY total_msgs DESC
-            LIMIT 2
-            """,
-            ctx.guild.id,
-            user.id,
-        )
-
-        top_channels = []
-        for row in top_channels_data:
-            ch = ctx.guild.get_channel(row["channel_id"])
-            if ch:
-                top_channels.append(
-                    {
-                        "name": ch.name,
-                        "value": f"{format_k(row['total_msgs'])} msgs",
-                        "is_voice": isinstance(ch, VoiceChannel),
-                    }
-                )
-
-        payload = {
-            "username": user.name,
-            "global_name": user.global_name or user.name,
-            "avatar_url": user.display_avatar.url,
-            "joined_on": user.joined_at.strftime("%b %d, %Y") if user.joined_at else "Unknown",
-            "created_on": user.created_at.strftime("%b %d, %Y"),
-            "msg_rank": message_rank.replace("#", ""),
-            "voice_rank": voice_rank.replace("#", ""),
-            "messages": {"d1": format_k(msg_1d), "d7": format_k(msg_7d), "d14": format_k(msg_14d)},
-            "voice": {"d1": f"{v_1d:.1f}h", "d7": f"{v_7d:.1f}h", "d14": f"{v_14d:.1f}h"},
-            "message_chart": msg_series,
-            "voice_chart": v_series,
-            "dates": [
-                (datetime.now() - timedelta(days=i)).strftime("%m/%d") for i in range(6, -1, -1)
-            ],
-            "top_channels": top_channels,
-        }
-
-        async with RenderSession() as session:
-            async with session.post("render://activity/user", json=payload) as resp:
-                if resp.status == 200:
-                    data = await resp.read()
-                    return await ctx.send(
-                        file=File(fp=io.BytesIO(data), filename="user_activity.png")
-                    )
-                else:
-                    return await ctx.send("Failed to render user activity.")
-
-    @command(
-        name="user",
-        aliases=["u"],
-        description="Show a user's message and voice activity.",
-        brief="@wanderer",
-    )
-    async def user_cmd(
-        self,
-        ctx: Context,
-        user: Optional[Member] = None,
-    ) -> Message:
-        await ctx.invoke(self.info_user, user=user)
+        # Alfred: the /user dashboard (cogs/profile) replaced slug's activity card.
+        return await ctx.invoke(self.bot.get_command("user"), member=user or ctx.author)
 
     @command(
         name="me",
@@ -313,7 +180,7 @@ class ActivityMixin:
         self,
         ctx: Context,
     ) -> Message:
-        await ctx.invoke(self.info_user, user=ctx.author)
+        await ctx.invoke(self.bot.get_command("user"), member=ctx.author)
 
     @command(
         name="server",

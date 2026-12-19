@@ -179,12 +179,33 @@ shows why. Tables: `level.*` and `statistics.*`.
 - [ ] `?level leaderboard` shows an image with avatars → `bot/render.py` `leaderboard`
 
 ### Stats
-- [ ] After some chatting: `?me`, `?user @alt`, `?server` show activity cards with numbers and charts → `cogs/stats/modules/activity/`, `bot/render.py` `activity`
+- [ ] After some chatting: `?server` shows an activity card with numbers and charts → `cogs/stats/modules/activity/`, `bot/render.py` `activity` (`?me` and `?info user` now open the /user dashboard below)
 - [ ] `?messages @alt`, `?messages leaderboard`, `?vctime leaderboard` → `cogs/stats/modules/messages/`, `voice/`, `leaderboard/`
 - [ ] Charts: `?chart joins`, `?chart leaves`, `?chart voice`, `?chart messages #channel` → `cogs/stats/modules/charts/`
 - [ ] Counts survive a restart (they're saved in batches, so wait a minute before restarting) → `cogs/stats/main.py` `_flush_message_stats` · `statistics.member_activity`
 - [ ] `?stats ignore #channel`: messages there stop counting; `?stats unignore #channel` → `statistics.ignored_channels`
 - [ ] Streaks: `?streaks toggle`, chat on two days: `?streaks` shows a 2-day streak → `cogs/stats/modules/streaks/`, `cogs/stats/listeners.py` `streak_listener` · `statistics.streak_members`
+
+## /user dashboard (untested)
+Data in `cogs/profile/data.py`, drawing in `cogs/profile/draw.py`, commands and menus in
+`cogs/profile/__init__.py`. Tables: `statistics.member_hourly`, `level.history` and
+`public.user_profile` (migration 021), plus the Phase 5 stats and level tables. Dates are UTC.
+
+- [ ] `/user view` shows the Overview image with your avatar, banner (or an accent gradient), level ring, badges and "Updated ..." footer → `draw.py` `header`, `_overview`
+- [ ] The Section menu switches through all seven tabs; the Period menu changes the numbers and bars (it greys out on Level, Achievements and History) → `Dashboard` view
+- [ ] Your alt can't use the menus on your dashboard (it gets a private "only the person who opened it" reply) → `Dashboard.interaction_check`
+- [ ] `?user @alt`, `?u @alt`, `?me` and `?info user @alt` all open the dashboard → `cogs/stats/modules/activity/main.py`
+- [ ] Text tab: top channels and the donut leave out channels you can't see (they're summed as "Other") → `Profile._visible`
+- [ ] Text tab right after the update: the hourly heatmap says "Hourly tracking started ..." instead of showing empty zeros; after an hour of chatting the cells fill in → `cogs/stats/main.py` `_member_hourly_buf` · `statistics.member_hourly`
+- [ ] Days before the server's stats began show as hollow bars/cells ("no data"), not zero → `draw.py` `bucketed`, `calendar`
+- [ ] Voice tab after sitting in voice: sessions, average, longest, voice-channel donut, active vs AFK/muted bars → `data.py` `load` (`statistics.voice_sessions`)
+- [ ] Level tab: XP bar matches `?level`; "Messages to level up" shows when leveling is on; next level role appears once `?level rewards add` has one above you → `data.py` `level_progress`, `messages_to_level`
+- [ ] Level tab XP chart fills in after a day or two (an hourly job snapshots XP) → `Profile._snapshot_xp` · `level.history`
+- [ ] Rankings tab: overall/text/voice ranks with "ahead of N% of members"; weekly/monthly show ▲/▼ against the previous week/month → `data.py` `_rank`
+- [ ] `/user compare @alt` draws you side by side → `draw.py` `compare`
+- [ ] `/user customize accent:#e91e63 title:Night owl bio:Here for the memes` changes the colours and header text; `/user customize accent:auto` goes back to the avatar colour; a bad hex is refused → `Profile.customize` · `public.user_profile`
+- [ ] `/user privacy private` on the alt: you now get "keeps their dashboard private" for `/user view @alt` and `/user compare @alt`; the alt still sees its own → `Profile._can_view`
+- [ ] `?stats ignore` the alt as a user (or opt the server out): its dashboard says "No activity tracked" → `Profile.render`
 
 ## Phase 6: Economy, games, family, roleplay, polls (untested)
 The economy is one global account per person (`cogs/economy/`, tables `economy.*`). Money

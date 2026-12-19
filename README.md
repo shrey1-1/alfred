@@ -19,7 +19,7 @@ An all-in-one Discord bot: moderation, server setup, anti-nuke and anti-raid, ti
 - [ ] **Phase 2: Server setup.** Welcome and goodbye, auto-role, reaction and button roles, logging, starboard, sticky messages, auto-responders, custom commands, tags, embeds, suggestions, giveaways, timers, counters, vanity and booster roles, backups
 - [ ] **Phase 3: Security.** Anti-nuke, anti-raid, filter, verification, anti-bot, quarantine, honeypot
 - [ ] **Phase 4: Tickets.** Panels, forms, claiming, transcripts, applications
-- [ ] **Phase 5: Leveling and stats.** Text and voice XP, rewards, rank cards, stats, streaks, leaderboards
+- [ ] **Phase 5: Leveling and stats.** Text and voice XP, rewards, rank cards, stats, streaks, leaderboards, and the `/user` activity dashboard
 - [ ] **Phase 6: Economy and games.** Economy, shop, gambling, quests; tic-tac-toe, connect four, chess, wordle, 2048, and more
 - [ ] **Phase 7: Voice.** Music, VoiceMaster temporary channels, TTS
 - [ ] **Phase 8: Integrations.** YouTube, Twitch, Reddit, Last.fm, esports scrims, utility APIs

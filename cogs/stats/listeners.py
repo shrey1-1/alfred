@@ -117,6 +117,9 @@ class ListenersMixin:
         h_key = (guild_id, today, hour)
         self._hourly_buf[h_key] = self._hourly_buf.get(h_key, 0) + 1
 
+        mh_key = (guild_id, user_id, today, hour)
+        self._member_hourly_buf[mh_key] = self._member_hourly_buf.get(mh_key, 0) + 1
+
         dc_key = (guild_id, channel_id, today)
         self._daily_channels_buf[dc_key] = self._daily_channels_buf.get(dc_key, 0) + 1
 

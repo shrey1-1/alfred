@@ -62,6 +62,7 @@ class Statistics(
         self._member_channel_buf: dict[tuple[int, int, int, date], int] = {}
         self._daily_buf: dict[tuple[int, date], int] = {}
         self._hourly_buf: dict[tuple[int, date, int], int] = {}
+        self._member_hourly_buf: dict[tuple[int, int, date, int], int] = {}  # /user heatmap
         self._daily_channels_buf: dict[tuple[int, int, date], int] = {}
         self._hourly_channels_buf: dict[tuple[int, int, date, int], int] = {}
         self._guild_name_buf: dict[int, tuple[str, str | None]] = {}
@@ -192,6 +193,7 @@ class Statistics(
         member_channel, self._member_channel_buf = self._member_channel_buf, {}
         daily, self._daily_buf = self._daily_buf, {}
         hourly, self._hourly_buf = self._hourly_buf, {}
+        member_hourly, self._member_hourly_buf = self._member_hourly_buf, {}
         daily_channels, self._daily_channels_buf = self._daily_channels_buf, {}
         hourly_channels, self._hourly_channels_buf = self._hourly_channels_buf, {}
         guild_names, self._guild_name_buf = self._guild_name_buf, {}
@@ -287,6 +289,21 @@ class Statistics(
                 log.exception("Failed to flush hourly stats buffer — re-merging")
                 for key, n in hourly.items():
                     self._hourly_buf[key] = self._hourly_buf.get(key, 0) + n
+
+        if member_hourly:
+            try:
+                rows = [(g, u, d, h, n) for (g, u, d, h), n in member_hourly.items()]
+                await self.bot.db.executemany(
+                    """INSERT INTO statistics.member_hourly (guild_id, user_id, date, hour, messages_sent)
+                       VALUES ($1, $2, $3, $4, $5)
+                       ON CONFLICT (guild_id, user_id, date, hour) DO UPDATE
+                       SET messages_sent = statistics.member_hourly.messages_sent + EXCLUDED.messages_sent""",
+                    rows,
+                )
+            except Exception:
+                log.exception("Failed to flush member hourly stats buffer — re-merging")
+                for key, n in member_hourly.items():
+                    self._member_hourly_buf[key] = self._member_hourly_buf.get(key, 0) + n
 
         if daily_channels:
             try:
