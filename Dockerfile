@@ -3,8 +3,9 @@ FROM python:3.13-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 
-# DejaVu Sans for rank cards and charts (bot/render.py): accents, Greek, Cyrillic
-RUN apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-core \
+# DejaVu Sans for rank cards and charts (bot/render.py): accents, Greek, Cyrillic.
+# ffmpeg and libopus play TTS through discord.py's own voice connection.
+RUN apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-core ffmpeg libopus0 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .

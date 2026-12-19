@@ -39,10 +39,20 @@ def split(sql):
 
 def target(st):
     m = re.match(
-        r"(?is)\s*(create\s+table(?:\s+if\s+not\s+exists)?|alter\s+table(?:\s+if\s+exists)?(?:\s+only)?|create\s+(?:unique\s+)?index(?:\s+concurrently)?(?:\s+if\s+not\s+exists)?\s+\S+\s+on(?:\s+only)?|drop\s+table(?:\s+if\s+exists)?|comment\s+on\s+column)\s+([a-z_]+\.[a-z_]+)",
+        r"(?is)\s*(create\s+table(?:\s+if\s+not\s+exists)?|alter\s+table(?:\s+if\s+exists)?(?:\s+only)?|create\s+(?:unique\s+)?index(?:\s+concurrently)?(?:\s+if\s+not\s+exists)?\s+\S+\s+on(?:\s+only)?|drop\s+table(?:\s+if\s+exists)?|comment\s+on\s+column)\s+([a-z_]+\.[a-z0-9_]+)",
         st,
     )
-    return m.group(2).lower() if m else None
+    if m:
+        return m.group(2).lower()
+    # A table's own sequences (<table>_<column>_seq), which its nextval() default needs.
+    m = re.match(
+        r"(?is)\s*(?:create|alter)\s+sequence(?:\s+if\s+(?:not\s+)?exists)?\s+([a-z_]+\.[a-z0-9_]+)",
+        st,
+    )
+    if m and m.group(1).lower().endswith("_seq"):
+        seq = m.group(1).lower()
+        return max((t for t in need if seq.startswith(t + "_")), key=len, default=None)
+    return None
 
 
 base = os.path.join(args.slug, "bot", "schema")

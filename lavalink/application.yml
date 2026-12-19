@@ -1,0 +1,74 @@
+# Lavalink for Alfred's music (Phase 7). The server password comes from
+# LAVALINK_PASSWORD in .env (docker-compose.yml passes it in as LAVALINK_SERVER_PASSWORD).
+server:
+  port: 2333
+  address: 0.0.0.0
+
+lavalink:
+  plugins:
+    - dependency: "dev.lavalink.youtube:youtube-plugin:1.18.2"
+      snapshot: false
+    # Spotify and Apple Music lookups (slug's default search is spsearch:), played through YouTube.
+    - dependency: "com.github.topi314.lavasrc:lavasrc-plugin:4.8.3"
+      snapshot: false
+  server:
+    sources:
+      youtube: false # the YouTube plugin replaces the built-in source
+      soundcloud: true
+      bandcamp: true
+      twitch: true
+      vimeo: true
+      http: false # no arbitrary URLs: Lavalink would fetch anything a user pastes
+      local: false
+    filters:
+      volume: true
+      equalizer: true
+      karaoke: true
+      timescale: true
+      tremolo: true
+      vibrato: true
+      distortion: true
+      rotation: true
+      channelMix: true
+      lowPass: true
+    bufferDurationMs: 400
+    frameBufferDurationMs: 5000
+    youtubePlaylistLoadLimit: 6
+    playerUpdateInterval: 5
+    youtubeSearchEnabled: true
+    soundcloudSearchEnabled: true
+
+plugins:
+  youtube:
+    enabled: true
+    allowSearch: true
+    allowDirectVideoIds: true
+    allowDirectPlaylistIds: true
+    clients: ["MUSIC", "ANDROID_VR", "WEB", "WEBEMBEDDED", "TVHTML5EMBEDDED"]
+  lavasrc:
+    providers:
+      - 'ytsearch:"%ISRC%"'
+      - "ytsearch:%QUERY%"
+      - "scsearch:%QUERY%"
+    sources:
+      spotify: true
+      applemusic: true
+      deezer: false
+      yandexmusic: false
+      flowerytts: false
+      youtube: false
+    spotify:
+      # Anonymous token; set PLUGINS_LAVASRC_SPOTIFY_CLIENTID/CLIENTSECRET if it stops working.
+      preferAnonymousToken: true
+      countryCode: "US"
+      playlistLoadLimit: 6
+      albumLoadLimit: 6
+    applemusic:
+      countryCode: "US"
+      playlistLoadLimit: 6
+      albumLoadLimit: 6
+
+logging:
+  level:
+    root: INFO
+    lavalink: INFO

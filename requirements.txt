@@ -1,4 +1,4 @@
-discord.py==2.7.1
+discord.py[voice]==2.7.1  # voice extra: PyNaCl + davey (DAVE) for TTS
 asyncpg==0.32.0
 pillow==13.0.0
 pydantic==2.14.4
@@ -9,3 +9,5 @@ segno==1.6.6
 httpx==0.29.0
 chat-exporter==3.1.0  # ticket transcripts; GPL-3.0
 chess==1.11.2  # chess game rules; GPL-3.0
+fluxwave==0.3.0  # Lavalink client, as slug uses; MIT
+edge-tts==7.4.2  # TTS voices

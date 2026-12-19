@@ -7,11 +7,15 @@ services:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
       SQUALL_URL: http://squall:7777
+      LAVALINK_HOST: lavalink
+      LAVALINK_PORT: "2333"
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
       squall:
+        condition: service_started
+      lavalink:
         condition: service_started
 
   postgres:
@@ -36,6 +40,17 @@ services:
     # No BOT_TOKEN on purpose: webhook and interaction calls bypass squall (bot/squall.py).
     restart: unless-stopped
 
+  lavalink:
+    # Music (Phase 7). No published ports: reachable only on this network.
+    image: ghcr.io/lavalink-devs/lavalink:4.3.0
+    restart: unless-stopped
+    environment:
+      _JAVA_OPTIONS: -Xmx512m
+      LAVALINK_SERVER_PASSWORD: ${LAVALINK_PASSWORD:?set LAVALINK_PASSWORD in .env}
+    volumes:
+      - ./lavalink/application.yml:/opt/Lavalink/application.yml:ro
+      - lavalink-plugins:/opt/Lavalink/plugins
+
 networks:
   default:
     driver_opts:
@@ -44,3 +59,4 @@ networks:
 
 volumes:
   pgdata:
+  lavalink-plugins:
