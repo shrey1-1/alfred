@@ -996,3 +996,25 @@ async def test_voicemaster_modal_rechecks_ownership_on_submit(monkeypatch):
     assert not await interface._still_owner(inter(30))  # moved into someone else's
     assert not await interface._still_owner(inter(None))  # left voice
     assert len(warned) == 2
+
+
+def test_tts_only_speaks_for_members_who_could_speak():
+    from types import SimpleNamespace as NS
+
+    from cogs.voice.tts import _tts_check_speaker
+
+    def member(*, channel=True, mute=False, suppress=False, timed_out=False, speak=True):
+        ch = NS(mention="#vc", permissions_for=lambda _m: NS(speak=speak)) if channel else None
+        voice = NS(channel=ch, mute=mute, suppress=suppress) if channel else None
+        return NS(voice=voice, is_timed_out=lambda: timed_out)
+
+    assert _tts_check_speaker(member()).mention == "#vc"
+    for blocked in (
+        member(channel=False),
+        member(mute=True),
+        member(suppress=True),
+        member(timed_out=True),
+        member(speak=False),
+    ):
+        with pytest.raises(RuntimeError):
+            _tts_check_speaker(blocked)

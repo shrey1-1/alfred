@@ -73,6 +73,20 @@ async def _synthesize_async(
     await communicate.save(output_path)
 
 
+def _tts_check_speaker(member: discord.Member) -> discord.VoiceChannel:
+    """Alfred: TTS speaks for the member, so it needs what speaking needs. A muted or
+    timed-out member must not get around that through the bot."""
+    voice = member.voice
+    channel = voice.channel if voice else None
+    if channel is None:
+        raise RuntimeError("Join a voice channel first.")
+    if voice.mute or voice.suppress or member.is_timed_out():
+        raise RuntimeError("You can't speak in voice right now, so neither can TTS for you.")
+    if not channel.permissions_for(member).speak:
+        raise RuntimeError(f"You don't have **Speak** in {channel.mention}.")
+    return channel
+
+
 def _voice_label(voice: dict) -> str:
     locale = voice["languages"][0] if voice["languages"] else ""
     gender = voice.get("gender") or ""
@@ -263,6 +277,11 @@ class TtsMixin(MixinMeta):
         if existing is not None:
             if existing.is_connected():
                 if existing.channel and existing.channel.id != channel.id:
+                    # Alfred: don't pull the bot away from people still using it.
+                    if existing.is_playing() or any(not m.bot for m in existing.channel.members):
+                        raise RuntimeError(
+                            f"I'm in use in {existing.channel.mention}; try again when it's free."
+                        )
                     await existing.move_to(channel)
                 return existing
             try:
@@ -326,11 +345,12 @@ class TtsMixin(MixinMeta):
     async def _tts_play(
         self,
         guild: discord.Guild,
-        voice_channel: discord.VoiceChannel,
+        member: discord.Member,
         text: str,
         voice_id: Optional[str],
         rate: int,
     ) -> None:
+        voice_channel = _tts_check_speaker(member)
         if voice_id and not any(v["id"] == voice_id for v in self._tts_voices):
             voice_id = None
         async with self._tts_lock_for(guild.id):
@@ -413,7 +433,7 @@ class TtsMixin(MixinMeta):
         try:
             await self._tts_play(
                 ctx.guild,
-                ctx.author.voice.channel,
+                ctx.author,
                 text,
                 settings["voice_id"],
                 settings["rate"] or DEFAULT_RATE,
@@ -621,7 +641,7 @@ class TtsMixin(MixinMeta):
         try:
             await self._tts_play(
                 message.guild,
-                member.voice.channel,
+                member,
                 text,
                 settings["voice_id"],
                 settings["rate"] or DEFAULT_RATE,

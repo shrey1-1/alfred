@@ -1277,6 +1277,12 @@ class VoiceMaster(
                     self.target = target
 
                 async def callback(self, interaction: discord.Interaction):
+                    # Alfred: the picker is a public message; only admins may use it.
+                    p = interaction.user.guild_permissions
+                    if not (p.manage_guild and p.manage_channels):
+                        return await interaction.response.send_message(
+                            "You need Manage Server and Manage Channels.", ephemeral=True
+                        )
                     template_name = self.values[0]
                     await self.bot.db.execute(
                         """

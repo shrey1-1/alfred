@@ -78,9 +78,11 @@ class PlayMixin(MixinMeta):
         player = await self.get_player(ctx)
         if not player:
             try:
-                # Alfred: a plain VoiceClient here is TTS (cogs/voice/tts.py); music takes over.
-                if isinstance(ctx.guild.voice_client, discord.VoiceClient):
-                    await ctx.guild.voice_client.disconnect(force=True)
+                # Alfred: a plain VoiceClient here is TTS (cogs/voice/tts.py); music takes
+                # over once it's idle, rather than cutting someone off mid-sentence.
+                vc = ctx.guild.voice_client
+                if isinstance(vc, discord.VoiceClient) and not vc.is_playing():
+                    await vc.disconnect(force=True)
                 player = await ctx.author.voice.channel.connect(cls=SlugPlayer, self_deaf=True)
                 player.text_channel = ctx.channel
                 await self.apply_247(player)
