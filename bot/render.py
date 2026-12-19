@@ -108,6 +108,17 @@ def fit(draw: ImageDraw.ImageDraw, text: str, size: int, width: int, bold: bool 
     return text + "..."
 
 
+async def read_capped(stream, limit: int) -> bytes | None:
+    """The whole body, or None past `limit` bytes. (`stream.read(n)` returns only what
+    has arrived so far, which cut every image bigger than one network chunk short.)"""
+    data = bytearray()
+    async for chunk in stream.iter_chunked(64 * 1024):
+        data += chunk
+        if len(data) > limit:
+            return None
+    return bytes(data)
+
+
 async def fetch_image(url: str | None) -> Image.Image | None:
     """An avatar or icon from Discord's CDN, or None. Other hosts are never contacted."""
     if not url:
@@ -120,8 +131,8 @@ async def fetch_image(url: str | None) -> Image.Image | None:
         async with aiohttp.ClientSession(timeout=timeout) as session, session.get(url) as resp:
             if resp.status != 200:
                 return None
-            data = await resp.content.read(MAX_IMAGE_BYTES + 1)
-        if len(data) > MAX_IMAGE_BYTES:
+            data = await read_capped(resp.content, MAX_IMAGE_BYTES)
+        if data is None:
             return None
         img = Image.open(io.BytesIO(data))
         img.seek(0)  # first frame of animated avatars

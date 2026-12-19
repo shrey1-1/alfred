@@ -197,3 +197,20 @@ def test_untracked_members_are_refused_everywhere():
     import inspect
 
     assert "self.untracked(" in inspect.getsource(Profile.compare.callback)
+
+
+async def test_images_are_read_whole_not_just_the_first_chunk():
+    from bot.render import read_capped
+
+    class Stream:  # what aiohttp hands over: the body in pieces
+        def __init__(self, parts):
+            self.parts = parts
+
+        async def iter_chunked(self, _n):
+            for p in self.parts:
+                yield p
+
+    assert await read_capped(Stream([b"a" * 3010, b"b" * 83377]), 100_000) == (
+        b"a" * 3010 + b"b" * 83377
+    )
+    assert await read_capped(Stream([b"x" * 60, b"x" * 60]), 100) is None
