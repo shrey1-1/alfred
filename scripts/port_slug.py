@@ -29,6 +29,7 @@ REWRITES = [
     (r"\bbot\.utilities\.media\.transcripts\b", "cogs.setup.tickets.transcripts"),
     (r"\bextensions\.features\.leveling\b", "cogs.setup.leveling"),
     (r"\bextensions\.cogs\.stats\b", "cogs.stats"),
+    (r"\bextensions\.cogs\.vm\b", "cogs.voice"),
     (r"\bbot\.utilities\.arsenal\.period\b", "bot.slug.period"),
     (r"\bextensions\.cogs\.eco\b", "cogs.economy"),
     (r"\blib\.games\b", "cogs.games.engine"),

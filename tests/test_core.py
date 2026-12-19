@@ -914,3 +914,54 @@ async def test_resolve_spotify(monkeypatch):
     ):
         assert await helpers.resolve_spotify(other) == other
     assert seen == ["https://open.spotify.com/track/7hQJA50XrCWABAu5v6QZ4i"]
+
+
+async def test_voicemaster_commands_need_an_owned_voicemaster_channel():
+    from datetime import timedelta
+    from types import SimpleNamespace as NS
+
+    from bot.errors import UserError
+    from cogs.voice.voicemaster import VoiceMaster
+
+    rows = {}  # channel_id -> {owner_id, owner_left_at}
+
+    class DB:
+        async def fetchrow(self, _q, channel_id):
+            return rows.get(channel_id)
+
+    cog = VoiceMaster.__new__(VoiceMaster)
+    cog.bot = NS(db=DB())
+    group = NS(name="voicemaster")
+
+    def ctx(cmd, author_id, channel):
+        async def tr(key, **_k):
+            return key
+
+        voice = NS(channel=channel) if channel else None
+        return NS(command=NS(name=cmd, parent=group), author=NS(id=author_id, voice=voice), tr=tr)
+
+    async def denied(c):
+        with pytest.raises(UserError) as e:
+            await cog.cog_check(c)
+        return str(e.value)
+
+    staff = NS(id=10, members=[])
+    assert await denied(ctx("lock", 1, None)) == "cogs.vm.configuration.not_in_voice"
+    assert await denied(ctx("lock", 1, staff)) == "cogs.vm.interface.not_in_vm_channel"
+    assert await denied(ctx("permit", 1, staff)) == "cogs.vm.interface.not_in_vm_channel"
+
+    temp = NS(id=20, members=[NS(id=2)])
+    rows[20] = {"owner_id": 2, "owner_left_at": None}
+    assert await cog.cog_check(ctx("lock", 2, temp))
+    assert await denied(ctx("name", 1, temp)) == "cogs.vm.interface.no_ownership"
+    assert await denied(ctx("claim", 1, temp)) == "cogs.vm.interface.owner_still_active"
+
+    temp.members = [NS(id=1)]
+    rows[20]["owner_left_at"] = discord.utils.utcnow() - timedelta(seconds=10)
+    assert await denied(ctx("claim", 1, temp)) == "cogs.vm.interface.claim_wait"
+    rows[20]["owner_left_at"] = discord.utils.utcnow() - timedelta(seconds=61)
+    assert await cog.cog_check(ctx("claim", 1, temp))
+
+    # Server-level commands are left to their own permission checks.
+    assert await cog.cog_check(ctx("setup", 1, None))
+    assert await cog.cog_check(NS(command=NS(name="lock", parent=None)))

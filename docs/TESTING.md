@@ -241,9 +241,11 @@ those stay exact under simultaneous use. Games are in `cogs/games/` (engines in
 ## Phase 7: Voice (untested)
 Music is ported from slug: `cogs/music/` (mixins in `modules/`, the player in `models.py`,
 the Lavalink connection in `lavalink.py`). Lavalink runs as the `lavalink` service; its
-settings are `lavalink/application.yml`. Search defaults to YouTube Music: Spotify needs a
-Spotify app's client ID and secret (LavaSrc's anonymous lookup broke), and SoundCloud fails
-in Lavalink itself. Tables: `public.user_playlists`, `playlist_tracks`, `user_liked_songs`,
+settings are `lavalink/application.yml`. YouTube plays through a youtube-plugin snapshot
+plus the `yt-cipher` service (release 1.18.2 can't since YouTube went SABR-only). Search
+defaults to YouTube Music. Spotify's API needs the app owner to have Premium, so Spotify
+track links are resolved from the public page (`helpers.resolve_spotify`) and played from
+YouTube Music; Spotify playlists and albums don't load. SoundCloud fails in Lavalink itself. Tables: `public.user_playlists`, `playlist_tracks`, `user_liked_songs`,
 `music_source`, `music_panels`, `guild_247`, `statistics.music_plays`. If nothing plays:
 `docker compose logs lavalink | grep -E "ERROR|Caused by"`.
 
@@ -258,6 +260,28 @@ in Lavalink itself. Tables: `public.user_playlists`, `playlist_tracks`, `user_li
 - [ ] `?autoplay` on: when the queue ends it keeps playing similar songs → `models.py` `SafeRecommendationProvider`
 - [ ] Restart the bot mid-song (`docker compose restart bot`): it rejoins and carries on → `modules/base/main.py` `_try_resume` · volume `botdata`
 - [ ] `?lavalink list` shows the node online → `modules/lava/main.py`
+
+### VoiceMaster (temporary voice channels)
+`cogs/voice/`: commands in `voicemaster.py`, the control-panel buttons in `interface.py`,
+channel creation and cleanup in `listeners.py`. The bot needs **Manage Channels** and
+**Move Members**. Tables: `voicemaster.configuration`, `channels`, `generators`,
+`channel_logs`, `invite_prefs`, `invite_blocks`, `interface_templates`.
+- [ ] `?vm setup`: makes a category, a "join to create" channel and an interface channel → `voicemaster.py` setup
+- [ ] Join "join to create": you get your own channel and are moved into it → `listeners.py` `create_channel`
+- [ ] Everyone leaves your channel: it's deleted → `listeners.py` `remove_channel`
+- [ ] Interface buttons in your channel: lock, unlock, ghost, reveal, limit +/−, kick, info → `interface.py`
+- [ ] `?vm name test`, `?vm limit 3`, `?vm bitrate 64`, `?vm lock`, `?vm unlock`, `?vm ghost`, `?vm unghost` → `voicemaster.py`
+- [ ] In a normal (non-VoiceMaster) channel, `?vm lock` and `?vm name x` refuse; in someone else's channel they say you don't own it → `voicemaster.py` `cog_check`
+- [ ] `?vm permit @user` lets them into a locked channel; `?vm reject @user` removes and blocks them
+- [ ] Owner leaves, another member stays: after the grace period `?vm claim` makes them owner; `?vm transfer @user` hands it over → `listeners.py` `_claim_grace_tick`
+- [ ] Waiting room button: someone joins it, the owner gets Accept/Deny, Accept moves them in → `listeners.py` `WaitingRoomView`
+- [ ] `?vm generator duo` then join it: a 2-slot channel; `?vm generator list`, `?vm generator remove` → `voicemaster.py` generators
+- [ ] `?vm invites block`, `?vm invites blockuser @user`, `?vm invites blocked`, `?vm invites allow` → invite preferences
+- [ ] `?vm defaultrole @Role`, `?vm defaultregion`, `?vm defaultbitrate 64`, `?vm configuration` → server defaults
+- [ ] `?vm interface send #channel`, `?vm interface move #channel` → interface posting
+- [ ] `?vm interface template create x` says the builder comes with the website (Phase 9)
+- [ ] `docker compose restart bot`: old interface buttons still work → `voicemaster.py` `on_ready` (a channel left empty while the bot was down stays until someone joins and leaves it; slug's behavior)
+- [ ] `?vm reset` removes the category and channels → `voicemaster.py` reset
 
 ## Server info (untested)
 All in `cogs/info/info.py` (from slug's misc cog, plus `list members`).

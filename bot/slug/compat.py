@@ -104,6 +104,7 @@ class COLORS:
     ERROR = discord.Color.red()
     DENY = discord.Color.red()
     SPOTIFY = discord.Color(0x1DB954)  # music cards
+    VOICEMASTER = discord.Color(0x81A3A8)  # slug's value
 
 
 class EMOJIS:
@@ -118,6 +119,26 @@ class EMOJIS:
     class SPOTIFY:  # slug's own values (standard emoji already)
         ICON = "🎵"
         FAVORITE = "❤️"
+
+    class INTERFACE:  # VoiceMaster buttons; slug left these None and fell back to these
+        LOCK = "🔒"
+        UNLOCK = "🔓"
+        GHOST = "👻"
+        REVEAL = "👁️"
+        CLAIM = "🎙️"
+        KICK = "🔨"
+        ACTIVITY = "🎮"
+        INFO = "ℹ️"
+        INCREASE = "➕"
+        DECREASE = "➖"
+        REGION = "🌐"
+        LINK = "🔗"
+        WAITINGROOM = "🛋️"
+        BITRATE = "📶"
+        LOGS = "📋"
+        LIMIT = "👥"
+        INVITE = "📨"
+        TRANSFER = "🔁"
 
     class PAGINATOR:
         LEFT = "⬅️"
@@ -1513,6 +1534,128 @@ get_guild_tier = get_effective_tier = get_user_tier
 def has_guild_tier(_min_tier: int = TIER_PREMIUM):
     """slug's premium gate on commands (music filters, 24/7); every server passes."""
     return commands.check(lambda _ctx: True)
+
+
+class EmbedScript:
+    """slug's dashboard embed builder. Only its dashboard IPC used it (VoiceMaster's
+    "post interface"), and Alfred has no IPC until the Phase 9 website."""
+
+    def __init__(self, *_a, **_k):
+        raise NotImplementedError("EmbedScript comes with the Phase 9 website")
+
+
+# VoiceMaster (cogs/voice): slug's Discord Activities list and voice-setting converters.
+activity_types = [
+    {
+        "id": 755827207812677713,
+        "name": "Poker Night",
+        "emoji": "♠",
+    },
+    {
+        "id": 902271654783242291,
+        "name": "Sketch Heads",
+        "emoji": "🎨",
+    },
+    {
+        "id": 880218394199220334,
+        "name": "Watch Togther",
+        "emoji": "🎥",
+    },
+    {
+        "id": 832025144389533716,
+        "name": "Blazing 8s",
+        "emoji": "🎴",
+    },
+    {
+        "id": 832012774040141894,
+        "name": "Chess in the Park",
+        "emoji": "♟",
+    },
+    {
+        "id": 832013003968348200,
+        "name": "Checkers in the Park",
+        "emoji": "⚪",
+    },
+    {
+        "id": 879863686565621790,
+        "name": "Letter League",
+        "emoji": "🅰",
+    },
+    {
+        "id": 879863976006127627,
+        "name": "Word Snacks",
+        "emoji": "🍬",
+    },
+    {
+        "id": 852509694341283871,
+        "name": "Spell Cast",
+        "emoji": "🪄",
+    },
+    {
+        "id": 945737671223947305,
+        "name": "Putt Party",
+        "emoji": "⛳",
+    },
+    {
+        "id": 903769130790969345,
+        "name": "Land-io",
+        "emoji": "👁",
+    },
+    {
+        "id": 947957217959759964,
+        "name": "Bobble League",
+        "emoji": "⚽",
+    },
+]
+
+_voice_regions = [
+    "brazil",
+    "hongkong",
+    "india",
+    "japan",
+    "rotterdam",
+    "russia",
+    "singapore",
+    "south-korea",
+    "southafrica",
+    "sydney",
+    "us-central",
+    "us-east",
+    "us-south",
+    "us-west",
+]
+
+_BITRATE = re.compile(r"(?P<bitrate>\d+)kbps")
+
+
+class Bitrate(commands.Converter):
+    @staticmethod
+    async def convert(ctx, argument: str) -> int:
+        if argument.isdigit():
+            argument = int(argument)
+        elif match := _BITRATE.match(argument):
+            argument = int(match.group(1))
+        else:
+            argument = 0
+        if argument < 8:
+            raise CommandError("**Bitrate** cannot be less than `8 kbps`!")
+        if argument > int(ctx.guild.bitrate_limit / 1000):
+            raise CommandError(
+                f"`{argument}kbps` cannot be **greater** than `{int(ctx.guild.bitrate_limit / 1000)}kbps`!"
+            )
+        return argument
+
+
+class Region(commands.Converter):
+    @staticmethod
+    async def convert(ctx, argument: str) -> str:
+        argument = argument.lower().replace(" ", "-")
+        if argument not in _voice_regions:
+            raise CommandError(
+                "**Voice region** must be one of "
+                + human_join([f"`{region}`" for region in _voice_regions])
+            )
+        return argument
 
 
 class LAVALINK:
