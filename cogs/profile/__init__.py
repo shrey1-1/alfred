@@ -253,8 +253,7 @@ class Profile(commands.Cog):
         fallback="view",
         invoke_without_command=True,
         brief="@member",
-        description="Your activity dashboard: messages, voice, level, ranks and badges. "
-        "Pick a section and period from the menus under it.",
+        description="Your activity dashboard: messages, voice, level, ranks and badges.",
     )
     @commands.guild_only()
     async def user(
@@ -324,8 +323,7 @@ class Profile(commands.Cog):
     @user.command(
         name="customize",
         brief="#5865f2",
-        description="Set your dashboard's accent colour (hex, or `auto` to take it from "
-        "your avatar), a short title and a bio. Leave a field out to keep it.",
+        description="Set your dashboard's accent colour (hex, or auto), title and bio.",
     )
     async def customize(
         self,
@@ -367,8 +365,7 @@ class Profile(commands.Cog):
     @user.command(
         name="privacy",
         brief="private",
-        description="`private`: only you can open your dashboard or compare with it. "
-        "`public`: anyone in the server can.",
+        description="Make your dashboard private (only you can open it) or public.",
     )
     async def privacy(self, ctx: Context, mode: Literal["public", "private"] | None = None):
         if mode is None:

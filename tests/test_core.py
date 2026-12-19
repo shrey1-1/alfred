@@ -108,6 +108,32 @@ async def test_all_cogs_load(monkeypatch):
     await bot.close()
 
 
+async def test_slash_commands_fit_discord_limits(monkeypatch):
+    """Discord rejects the whole slash sync if any one command breaks these."""
+    import pkgutil
+
+    from discord import app_commands
+
+    import cogs
+    from bot.main import Alfred
+
+    monkeypatch.setenv("DISCORD_TOKEN", "t")
+    monkeypatch.setenv("POSTGRES_PASSWORD", "p")
+    bot = Alfred(config.load())
+    for mod in pkgutil.iter_modules(cogs.__path__, "cogs."):
+        await bot.load_extension(mod.name)
+    bad = []
+    for cmd in bot.tree.walk_commands():
+        if not 1 <= len(cmd.description) <= 100 or len(cmd.name) > 32:
+            bad.append(f"{cmd.qualified_name}: description {len(cmd.description)} chars")
+        if isinstance(cmd, app_commands.Command):
+            for p in cmd.parameters:
+                if not 1 <= len(p.description) <= 100 or len(p.choices) > 25:
+                    bad.append(f"{cmd.qualified_name} {p.name}: description or choices")
+    assert not bad, bad
+    await bot.close()
+
+
 async def test_noprefix_only_for_opted_in_admins(monkeypatch):
     from types import SimpleNamespace
     from unittest.mock import MagicMock
