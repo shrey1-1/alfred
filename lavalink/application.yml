@@ -6,8 +6,10 @@ server:
 
 lavalink:
   plugins:
-    - dependency: "dev.lavalink.youtube:youtube-plugin:1.18.2"
-      snapshot: false
+    # Snapshot 2be8e54: 1.18.2 can't play since YouTube went SABR-only (Sept 2026). Move back
+    # to a release once one includes youtube-source b33460b (youtube-source#244).
+    - dependency: "dev.lavalink.youtube:youtube-plugin:2be8e542d3f6f178e048dca565892684c2e40177"
+      snapshot: true
     # Spotify and Apple Music lookups (slug's default search is spsearch:), played through YouTube.
     - dependency: "com.github.topi314.lavasrc:lavasrc-plugin:4.8.3"
       snapshot: false
@@ -44,7 +46,9 @@ plugins:
     allowSearch: true
     allowDirectVideoIds: true
     allowDirectPlaylistIds: true
-    clients: ["MUSIC", "ANDROID_VR", "WEB", "WEBEMBEDDED"]
+    clients: ["MUSIC", "TV", "WEB", "ANDROID_VR"]
+    remoteCipher:
+      url: "http://yt-cipher:8001/"
   lavasrc:
     providers:
       - 'ytsearch:"%ISRC%"'
