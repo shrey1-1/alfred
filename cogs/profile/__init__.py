@@ -210,17 +210,22 @@ class Profile(commands.Cog):
         out.sort(key=lambda kv: kv[0] == "Other")  # keep the order, "Other" last
         return out
 
+    @staticmethod
+    def untracked(raw: dict) -> str | None:
+        """Why this member's stats must not be shown, or None. Every path that shows
+        stats (dashboard, compare) checks this."""
+        if raw["opted_out"]:
+            return "This server has turned stats tracking off."
+        if raw["ignored"]:
+            return "This member is excluded from stats tracking here."
+        return None
+
     async def render(
         self, viewer: discord.Member, member: discord.Member, period: str, tab: str
     ) -> discord.File:
         raw, info = await asyncio.gather(self._load(member, period), self._info(member))
         guild = member.guild
-        if raw["opted_out"] or raw["ignored"]:
-            why = (
-                "This server has turned stats tracking off."
-                if raw["opted_out"]
-                else "This member is excluded from stats tracking here."
-            )
+        if why := self.untracked(raw):
             png = await asyncio.to_thread(draw.notice, info, "No activity tracked", why)
             return discord.File(io.BytesIO(png), "dashboard.png")
         info["channels"] = self._visible(guild, viewer, raw["channels"], "n")
@@ -291,6 +296,9 @@ class Profile(commands.Cog):
             asyncio.gather(self._load(other, period), self._info(other)),
             asyncio.gather(self._load(member, period), self._info(member)),
         )
+        for who, raw in ((other, ra), (member, rb)):
+            if why := self.untracked(raw):
+                return await ctx.warn(f"Can't compare **{who.display_name}**: {why}")
         sa, sb = data.summarize(ra), data.summarize(rb)
         ia["period_label"] = data.PERIODS[period]
 

@@ -329,6 +329,13 @@ class MessagesMixin:
             ctx.guild.id,
             target.id,
         )
+        # Alfred: the per-channel and hourly counts the /user dashboard reads, too
+        for table in ("member_channel_activity", "member_hourly"):
+            await self.bot.db.execute(
+                f"DELETE FROM statistics.{table} WHERE guild_id = $1 AND user_id = $2",
+                ctx.guild.id,
+                target.id,
+            )
 
         await ctx.approve(await ctx.tr("cogs.stats.messages_reset.success", member=target.mention))
 
@@ -357,6 +364,10 @@ class MessagesMixin:
             "DELETE FROM statistics.daily WHERE guild_id = $1",
             ctx.guild.id,
         )
+        for table in ("member_channel_activity", "member_hourly"):  # Alfred: /user data
+            await self.bot.db.execute(
+                f"DELETE FROM statistics.{table} WHERE guild_id = $1", ctx.guild.id
+            )
 
         await ctx.approve(await ctx.tr("cogs.stats.messages_resetall.success"))
 

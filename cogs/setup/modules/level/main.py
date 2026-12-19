@@ -1225,6 +1225,11 @@ class LevelMixin(MixinMeta):
                 ctx.guild.id,
                 member.id,
             )
+            await self.bot.db.execute(  # Alfred: /user XP history
+                "DELETE FROM level.history WHERE guild_id=$1 AND user_id=$2",
+                ctx.guild.id,
+                member.id,
+            )
             role_ids = await self._reward_role_ids(ctx.guild.id)
             if role_ids:
                 await self._strip_reward_roles(member, role_ids)
@@ -1246,6 +1251,10 @@ class LevelMixin(MixinMeta):
         )
         await self.bot.db.execute(
             "DELETE FROM level.voice_active WHERE guild_id=$1",
+            ctx.guild.id,
+        )
+        await self.bot.db.execute(  # Alfred: /user XP history
+            "DELETE FROM level.history WHERE guild_id=$1",
             ctx.guild.id,
         )
 

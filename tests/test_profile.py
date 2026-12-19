@@ -185,3 +185,15 @@ def test_rank_change_wording():
     assert draw.delta(3, 5) == ("up 2 places", draw.GOOD)
     assert draw.delta(4, 3) == ("down 1 place", draw.BAD)
     assert draw.delta(None, 2)[0] == "not ranked" and draw.delta(2, None)[0] == "new this period"
+
+
+def test_untracked_members_are_refused_everywhere():
+    from cogs.profile import Profile
+
+    assert Profile.untracked({"opted_out": False, "ignored": False}) is None
+    assert "off" in Profile.untracked({"opted_out": True, "ignored": False})
+    assert "excluded" in Profile.untracked({"opted_out": False, "ignored": True})
+    # compare must use the same check as the dashboard
+    import inspect
+
+    assert "self.untracked(" in inspect.getsource(Profile.compare.callback)
