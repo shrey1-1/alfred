@@ -949,6 +949,21 @@ class NowPlayingView(ui.LayoutView):
         await interaction.response.send_message(view=layout, ephemeral=True)
 
 
+async def _require_player_vc(interaction: Interaction, player: SlugPlayer) -> bool:
+    """Alfred: only listeners in the player's voice channel may edit the queue."""
+    vc = getattr(getattr(interaction.user, "voice", None), "channel", None)
+    if vc and player.channel and vc.id == player.channel.id:
+        return True
+    c = ui.Container(
+        ui.TextDisplay(f"{EMOJIS.CONTEXT.WARN} Join my voice channel to edit the queue."),
+        accent_colour=COLORS.WARN,
+    )
+    v = ui.LayoutView()
+    v.add_item(c)
+    await interaction.response.send_message(view=v, ephemeral=True)
+    return False
+
+
 class RemoveModal(Modal):
     def __init__(self, view: "QueueView", *, modal_title: str, label: str, placeholder: str):
         super().__init__(title=modal_title)
@@ -960,6 +975,8 @@ class RemoveModal(Modal):
 
     async def on_submit(self, interaction: Interaction):
         t = self.queue_view.translations
+        if not await _require_player_vc(interaction, self.queue_view.player):
+            return
         try:
             idx = int(self.track_id.value) - 1
         except ValueError:
@@ -1009,6 +1026,8 @@ class UpNextModal(Modal):
 
     async def on_submit(self, interaction: Interaction):
         t = self.queue_view.translations
+        if not await _require_player_vc(interaction, self.queue_view.player):
+            return
         try:
             idx = int(self.track_id.value) - 1
         except ValueError:
@@ -1060,6 +1079,8 @@ class GoToPageModal(Modal):
 
     async def on_submit(self, interaction: Interaction):
         t = self.queue_view.translations
+        if not await _require_player_vc(interaction, self.queue_view.player):
+            return
         try:
             page_num = int(self.page_input.value)
         except ValueError:

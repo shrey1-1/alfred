@@ -50,7 +50,7 @@ plugins:
       - 'ytsearch:"%ISRC%"'
       - "ytsearch:%QUERY%"
     sources:
-      spotify: true
+      spotify: false # Spotify's API needs the app owner to have Premium; the bot resolves links itself
       applemusic: true
       deezer: false
       yandexmusic: false

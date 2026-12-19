@@ -172,8 +172,8 @@ class BaseMusicMixin(MixinMeta):
         source = await self.bot.db.fetchval(
             "SELECT source FROM public.music_source WHERE user_id = $1", user_id
         )
-        # Alfred: YouTube Music by default. LavaSrc's anonymous Spotify lookup broke
-        # (Spotify changed its web player); Spotify needs a Spotify app's client ID now.
+        # Alfred: YouTube Music by default. Spotify's API needs the app owner to have
+        # Premium, so Spotify isn't a search source (links: helpers.resolve_spotify).
         return source or "youtube music"
 
     async def get_search_prefix(self, user_id: int) -> str:

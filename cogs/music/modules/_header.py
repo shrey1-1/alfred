@@ -53,7 +53,7 @@ from cogs.music.components import (
     RemoveModal,
     UpNextModal,
 )
-from cogs.music.helpers import format_ms, format_track, queue_to_list
+from cogs.music.helpers import format_ms, format_track, queue_to_list, resolve_spotify
 from cogs.music.models import (
     SOURCE_CHOICES,
     SOURCE_PREFIXES,

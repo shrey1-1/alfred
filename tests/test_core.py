@@ -866,3 +866,51 @@ def test_lavalink_never_fetches_arbitrary_urls():
     text = open("lavalink/application.yml").read()
     assert re.search(r"^\s+http: false\b", text, re.M)
     assert re.search(r"^\s+local: false\b", text, re.M)
+
+
+async def test_resolve_spotify(monkeypatch):
+    from cogs.music import helpers
+
+    page = (
+        '<meta property="og:title" content="Don&#x27;t Stop Me Now"/>'
+        '<meta property="og:description" content="Queen · Jazz · Song · 1978"/>'
+    )
+    seen = []
+
+    class Resp:
+        status = 200
+
+        async def text(self):
+            return page
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            pass
+
+    class Session:
+        def __init__(self, **kw):
+            pass
+
+        def get(self, url, **kw):
+            seen.append(url)
+            return Resp()
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            pass
+
+    monkeypatch.setattr(helpers.aiohttp, "ClientSession", Session)
+    link = "https://open.spotify.com/intl-de/track/7hQJA50XrCWABAu5v6QZ4i?si=abc"
+    assert await helpers.resolve_spotify(link) == "ytmsearch:Don't Stop Me Now Queen"
+    assert seen == ["https://open.spotify.com/track/7hQJA50XrCWABAu5v6QZ4i"]
+    for other in (
+        "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M",
+        "https://youtu.be/dQw4w9WgXcQ",
+        "https://open.spotify.com.evil.example/track/7hQJA50XrCWABAu5v6QZ4i",
+    ):
+        assert await helpers.resolve_spotify(other) == other
+    assert seen == ["https://open.spotify.com/track/7hQJA50XrCWABAu5v6QZ4i"]

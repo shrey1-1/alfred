@@ -10,7 +10,7 @@ from fluxwave import Filters, NodeStatus, Playlist
 from discord.ext.commands import Cog
 
 from bot.slug.compat import MixinMeta
-from cogs.music.helpers import queue_to_list
+from cogs.music.helpers import queue_to_list, resolve_spotify
 from cogs.music.models import SOURCE_PREFIXES, SlugPlayer
 
 log = logging.getLogger("slug.music.ipc")
@@ -267,7 +267,7 @@ class MusicIpcMixin(MixinMeta, Cog):
         if uri:
             search = uri
         elif query.startswith(("http://", "https://")):
-            search = query
+            search = await resolve_spotify(query)
         else:
             prefix = SOURCE_PREFIXES.get(source or "", "ytmsearch:")
             search = f"{prefix}{query}"
@@ -341,7 +341,7 @@ class MusicIpcMixin(MixinMeta, Cog):
         import fluxwave
 
         if query.startswith(("http://", "https://")):
-            search = query
+            search = await resolve_spotify(query)
         else:
             prefix = SOURCE_PREFIXES.get(source or "", "ytmsearch:")
             search = f"{prefix}{query}"

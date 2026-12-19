@@ -98,7 +98,7 @@ class PlayMixin(MixinMeta):
         if query.startswith(("http://", "https://")):
             search = query
             if "spotify.com" in query:
-                search = query.split("?")[0].split("&")[0]
+                search = await resolve_spotify(query.split("?")[0].split("&")[0])
             elif "apple.com" in query:
                 search = query.split("?")[0]
             candidates = [search]
@@ -266,7 +266,7 @@ class PlayMixin(MixinMeta):
     @command(
         name="source",
         description="Set your preferred music source.",
-        brief="spotify",
+        brief="youtube music",
     )
     @app_commands.describe(source="The music source to use")
     @app_commands.choices(source=SOURCE_CHOICES)

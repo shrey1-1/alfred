@@ -27,7 +27,7 @@ from bot.slug.compat import log
 
 
 SOURCE_PREFIXES = {
-    "spotify": "spsearch:",
+    "spotify": "ytmsearch:",  # Alfred: Spotify's API needs Premium; saved "spotify" picks get YT Music
     "youtube": "ytsearch:",
     "youtube music": "ytmsearch:",
     "soundcloud": "scsearch:",
@@ -41,11 +41,11 @@ SOURCE_PREFIXES = {
 }
 
 # Alfred: only the sources Alfred's Lavalink can search (tested on the server 2026-12-19).
-# SoundCloud is broken in Lavalink itself (lavaplayer#204); the rest aren't enabled.
+# SoundCloud is broken in Lavalink itself (lavaplayer#204); Spotify's API needs the app
+# owner to have Premium (Spotify links still play: helpers.resolve_spotify); the rest aren't enabled.
 SOURCE_CHOICES = [
     app_commands.Choice(name="YouTube Music", value="youtube music"),
     app_commands.Choice(name="YouTube", value="youtube"),
-    app_commands.Choice(name="Spotify", value="spotify"),
     app_commands.Choice(name="Apple Music", value="apple music"),
 ]
 
@@ -64,7 +64,7 @@ MODE_TO_LOOP = {
 class PlayFlags(FlagConverter):
     source: str = commands.flag(
         default=None,
-        description="Music source to search from (youtube music, youtube, spotify, apple music)",
+        description="Music source to search from (youtube music, youtube, apple music)",
         aliases=["src", "s"],
     )
     upnext: bool = commands.flag(

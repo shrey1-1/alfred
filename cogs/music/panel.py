@@ -26,7 +26,7 @@ from discord.ui import Button, ChannelSelect, Modal, Select, TextInput
 from bot.slug.compat import log
 from bot.slug.compat import TIER_NAMES, TIER_PREMIUM, get_guild_tier
 from cogs.music.components import QueueView, fetch_fallback_lyrics
-from cogs.music.helpers import format_ms, format_track, queue_to_list
+from cogs.music.helpers import format_ms, format_track, queue_to_list, resolve_spotify
 from cogs.music.models import SOURCE_CHOICES, SlugPlayer
 from bot.slug.compat import COLORS
 
@@ -482,8 +482,10 @@ class MusicPanelView(ui.LayoutView):
             )
 
     async def _cb_queue(self, interaction: Interaction):
-        player = self._safe_player()
-        if not player or (player.queue.is_empty and not player.current):
+        player = await self._require_active(interaction)
+        if not player:
+            return
+        if player.queue.is_empty and not player.current:
             return await self._toast(interaction, "The queue is empty.", COLORS.WARN)
         view = QueueView(player, interaction.user.id, _QUEUE_TR)
         await interaction.response.send_message(view=view, ephemeral=True)
@@ -524,9 +526,9 @@ class MusicPanelView(ui.LayoutView):
                 f"Audio filters need the **{TIER_NAMES.get(TIER_PREMIUM, 'Premium')}** tier on this server.",
                 COLORS.WARN,
             )
-        player = self._safe_player()
-        if not player or not player.is_connected:
-            return await self._toast(interaction, "Nothing is playing right now.", COLORS.WARN)
+        player = await self._require_active(interaction)
+        if not player:
+            return
         c = ui.Container(
             ui.TextDisplay("### Audio Filters"),
             ui.ActionRow(_PanelFilterSelect(self)),
@@ -725,9 +727,9 @@ class _PanelFilterSelect(Select):
         )
 
     async def callback(self, interaction: Interaction):
-        player = self._panel._safe_player()
+        player = await self._panel._require_active(interaction)
         if not player:
-            return await interaction.response.defer()
+            return
         from fluxwave import Filters
 
         value = self.values[0]
@@ -852,7 +854,7 @@ class _PlayModal(Modal, title="Play a song"):
         if query.startswith(("http://", "https://")):
             search = query
             if "spotify.com" in query:
-                search = query.split("?")[0].split("&")[0]
+                search = await resolve_spotify(query.split("?")[0].split("&")[0])
             elif "apple.com" in query:
                 search = query.split("?")[0]
             candidates = [search]

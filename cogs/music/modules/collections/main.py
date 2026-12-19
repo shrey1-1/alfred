@@ -405,19 +405,13 @@ class CollectionsMixin(MixinMeta):
             loader_view.add_item(loader_container)
             loader_msg = await ctx.send(view=loader_view)
 
-            search = query if is_url else f"ytmsearch:{query}"
+            search = await resolve_spotify(query) if is_url else f"ytmsearch:{query}"
 
             try:
                 results = await node.search(search, source=None)
             except Exception as exc:
                 log.warning("playlist add search failed for %r: %s", search, exc)
                 results = None
-
-            if not results and is_url and "spotify.com" in query:
-                try:
-                    results = await node.search(f"spsearch:{query}", source=None)
-                except Exception:
-                    results = None
 
             if not results:
                 with suppress(Exception):
