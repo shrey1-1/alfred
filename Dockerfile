@@ -17,7 +17,8 @@ COPY cogs cogs
 COPY migrations migrations
 COPY locales locales
 
-RUN useradd --system --uid 10001 alfred
+RUN useradd --system --uid 10001 alfred \
+    && mkdir -p /app/var && chown alfred /app/var  # music sessions (compose volume)
 USER alfred
 
 CMD ["python", "-m", "bot.main"]

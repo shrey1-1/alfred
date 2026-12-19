@@ -856,3 +856,13 @@ async def test_labelled_emoji_link_uses_the_label_as_the_name():
         "cat",
         "https://i.imgur.com/a.png",
     )
+
+
+def test_lavalink_never_fetches_arbitrary_urls():
+    """/play passes pasted URLs to Lavalink. With the http and local sources off it only
+    loads URLs a site-specific source claims, so a URL can't reach internal services."""
+    import re
+
+    text = open("lavalink/application.yml").read()
+    assert re.search(r"^\s+http: false\b", text, re.M)
+    assert re.search(r"^\s+local: false\b", text, re.M)

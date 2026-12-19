@@ -21,7 +21,7 @@ Finalized 2026-11-29. Versions and hosting limits were checked on that date.
 | discord.py | 2.7.1 |
 | asyncpg / PostgreSQL | 0.32.0 / 17 |
 | squall | Go 1.24, vendored in `vendor/squall` (the upstream repo is private) and built by `vendor/squall.Dockerfile` |
-| Lavalink / wavelink | 4.2.2 (DAVE voice support) / 3.5.2, plus the YouTube source plugin |
+| Lavalink / fluxwave | 4.3.0 (DAVE voice support) / 0.3.0, plus the YouTube and LavaSrc plugins. fluxwave replaced wavelink (2026-12-19) because slug's music code is written for it |
 | FastAPI / Caddy | 0.165 / 2.11 (Phase 9) |
 | Tooling | ruff, pytest, GitHub Actions |
 

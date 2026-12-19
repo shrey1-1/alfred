@@ -238,6 +238,27 @@ those stay exact under simultaneous use. Games are in `cogs/games/` (engines in
 - [ ] `?hug @alt`: a GIF with "Anime · via nekos.best" in the footer → `cogs/roleplay/roleplay.py` `fetch_gif`
 - [ ] `?poll 1h Pizza? | Margherita | Pepperoni` posts a Discord poll that closes in an hour → `cogs/games/fun.py` `poll`
 
+## Phase 7: Voice (untested)
+Music is ported from slug: `cogs/music/` (mixins in `modules/`, the player in `models.py`,
+the Lavalink connection in `lavalink.py`). Lavalink runs as the `lavalink` service; its
+settings are `lavalink/application.yml`. Search defaults to YouTube Music: Spotify needs a
+Spotify app's client ID and secret (LavaSrc's anonymous lookup broke), and SoundCloud fails
+in Lavalink itself. Tables: `public.user_playlists`, `playlist_tracks`, `user_liked_songs`,
+`music_source`, `music_panels`, `guild_247`, `statistics.music_plays`. If nothing plays:
+`docker compose logs lavalink | grep -E "ERROR|Caused by"`.
+
+### Music (the Phase 7 goal: music plays on the server)
+- [ ] Join a voice channel, `?play never gonna give you up`: the bot joins and you hear it → `modules/play/main.py`, `lavalink.py` (node connected?)
+- [ ] `/play` shows search suggestions as you type → `play/main.py` `_lavalink_search`
+- [ ] `?pause`, `?resume`, `?skip`, `?volume 50`, `?loop track`, `?shuffle`, `?queue` → `modules/controls/main.py`
+- [ ] Now-playing card buttons (pause, skip, like, queue, lyrics) work → `components.py`, `panel.py`
+- [ ] `?audiofilter nightcore`, then `?audiofilter reset` → `modules/filters/main.py`
+- [ ] `?liked` after liking a song; `?playlist create test`, add a song, `?playlist play test` → `modules/collections/main.py`
+- [ ] `?247` on: the bot stays when everyone leaves; off: it leaves after a minute alone → `controls/main.py` · `public.guild_247`
+- [ ] `?autoplay` on: when the queue ends it keeps playing similar songs → `models.py` `SafeRecommendationProvider`
+- [ ] Restart the bot mid-song (`docker compose restart bot`): it rejoins and carries on → `modules/base/main.py` `_try_resume` · volume `botdata`
+- [ ] `?lavalink list` shows the node online → `modules/lava/main.py`
+
 ## Server info (untested)
 All in `cogs/info/info.py` (from slug's misc cog, plus `list members`).
 - [ ] `?list members`, `?list members az`, `?list members old`: every member, paged, with join dates

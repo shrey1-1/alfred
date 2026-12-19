@@ -17,6 +17,8 @@ services:
         condition: service_started
       lavalink:
         condition: service_started
+    volumes:
+      - botdata:/app/var # saved music sessions, resumed after a restart
 
   postgres:
     image: postgres:17
@@ -47,6 +49,9 @@ services:
     environment:
       _JAVA_OPTIONS: -Xmx512m
       LAVALINK_SERVER_PASSWORD: ${LAVALINK_PASSWORD:?set LAVALINK_PASSWORD in .env}
+      # Optional: a Spotify app (developer.spotify.com) for Spotify search and links.
+      PLUGINS_LAVASRC_SPOTIFY_CLIENTID: ${SPOTIFY_CLIENT_ID:-}
+      PLUGINS_LAVASRC_SPOTIFY_CLIENTSECRET: ${SPOTIFY_CLIENT_SECRET:-}
     volumes:
       - ./lavalink/application.yml:/opt/Lavalink/application.yml:ro
       - lavalink-plugins:/opt/Lavalink/plugins
@@ -60,3 +65,4 @@ networks:
 volumes:
   pgdata:
   lavalink-plugins:
+  botdata:

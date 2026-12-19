@@ -11,6 +11,7 @@ import asyncio
 import io
 import json
 import logging
+import os
 import re
 import types
 import unicodedata
@@ -102,12 +103,21 @@ class COLORS:
     WARN = discord.Color.gold()
     ERROR = discord.Color.red()
     DENY = discord.Color.red()
+    SPOTIFY = discord.Color(0x1DB954)  # music cards
 
 
 class EMOJIS:
-    class AUDIO:
+    class AUDIO:  # slug's were its own custom emoji; standard ones stand in
         PREVIOUS = "⏮️"
         SKIP = "⏭️"
+        PAUSE = "⏸️"
+        RESUME = "▶️"
+        REPEAT = "🔁"
+        QUEUE = "📜"
+
+    class SPOTIFY:  # slug's own values (standard emoji already)
+        ICON = "🎵"
+        FAVORITE = "❤️"
 
     class PAGINATOR:
         LEFT = "⬅️"
@@ -126,6 +136,8 @@ class EMOJIS:
         WEBSITE = "🌐"
         COOLDOWN = "⏱️"
         HOURGLASS = "⌛"
+        LOADING = "⏳"
+        PING = "📶"
 
     class SYSTEM:
         LOADING = "⏳"
@@ -1496,6 +1508,26 @@ async def get_user_tier(*_a, **_k):
 
 
 get_guild_tier = get_effective_tier = get_user_tier
+
+
+def has_guild_tier(_min_tier: int = TIER_PREMIUM):
+    """slug's premium gate on commands (music filters, 24/7); every server passes."""
+    return commands.check(lambda _ctx: True)
+
+
+class LAVALINK:
+    """Alfred's one Lavalink node: the `lavalink` service in docker-compose.yml."""
+
+    NODES: list[dict] = [
+        {
+            "host": os.environ.get("LAVALINK_HOST", "localhost"),
+            "port": int(os.environ.get("LAVALINK_PORT") or 2333),
+            "password": os.environ.get("LAVALINK_PASSWORD", ""),
+            "identifier": "Alfred",
+            "secure": False,
+        }
+    ]
+
 
 # Paid-tier economy bonuses (slug's "Apex" donors, top.gg voters). Alfred has no tiers:
 # nobody is Apex (get_user_tier never returns 2), nobody earns a donor multiplier, and

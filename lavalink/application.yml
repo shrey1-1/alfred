@@ -49,7 +49,6 @@ plugins:
     providers:
       - 'ytsearch:"%ISRC%"'
       - "ytsearch:%QUERY%"
-      - "scsearch:%QUERY%"
     sources:
       spotify: true
       applemusic: true
@@ -58,8 +57,10 @@ plugins:
       flowerytts: false
       youtube: false
     spotify:
-      # Anonymous token; set PLUGINS_LAVASRC_SPOTIFY_CLIENTID/CLIENTSECRET if it stops working.
-      preferAnonymousToken: true
+      # The anonymous token stopped working (Spotify changed its web player). A Spotify
+      # app's ID and secret come from SPOTIFY_CLIENT_ID / SPOTIFY_CLIENT_SECRET in the env
+      # file (docker-compose.yml). New apps can't load playlists or albums (LavaSrc#358).
+      preferAnonymousToken: false
       countryCode: "US"
       playlistLoadLimit: 6
       albumLoadLimit: 6

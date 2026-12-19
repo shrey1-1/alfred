@@ -42,6 +42,9 @@ REWRITES = [
     (r"\bbot\.models\.base\b", "bot.slug.models_base"),
     (r"\bextensions\.cogs\.donor\.modules\.ai\.clients\b", "bot.slug.ai_clients"),
     (r"\bbot\.utilities\.script\.variables\b", "bot.slug.variables"),
+    (r"\bextensions\.cogs\.music\b", "cogs.music"),
+    (r"\blib\.lavalink\.manager\b", "cogs.music.lavalink"),
+    (r"\blib\.lavalink\b", "cogs.music.lavalink"),
 ]
 # Any remaining import from these goes to the compat layer.
 TO_COMPAT = re.compile(

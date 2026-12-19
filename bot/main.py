@@ -7,6 +7,7 @@ import time
 
 import aiohttp
 import discord
+import fluxwave
 from discord.ext import commands
 
 import cogs
@@ -44,6 +45,8 @@ class Alfred(commands.Bot):
         self.asset_cache = NoAssetCache()
         self.cluster_id = 0  # slug ran several processes; Alfred is one
         self.ipc = None  # slug's dashboard link; its callers check for None
+        self.flux = fluxwave.Pool.default()  # Lavalink nodes; cogs/music connects them
+        self.lavalink = None  # cogs/music's LavalinkManager, set when it loads
         self.pool = None
         self.db = None  # same pool; the name slug-derived cogs use
         self.session: aiohttp.ClientSession | None = None
